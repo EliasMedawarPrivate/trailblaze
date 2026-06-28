@@ -4,13 +4,5 @@
   "description": "AI Playwright testing & recording: describe tests in natural language, let AI discover the flow once, then replay deterministically forever — with auto-healing, reports, and a persistent board.",
   "author": { "name": "Elias Medawar" },
   "license": "MIT",
-  "keywords": ["playwright", "testing", "e2e", "ai", "auto-healing"],
-  "skills": ["./skills/trailblaze/SKILL.md"],
-  "commands": [
-    "./commands/trailblaze-init.md",
-    "./commands/trailblaze-discover.md",
-    "./commands/trailblaze-replay.md",
-    "./commands/trailblaze-analyze.md",
-    "./commands/trailblaze-heal.md"
-  ]
+  "keywords": ["playwright", "testing", "e2e", "ai", "auto-healing"]
 }
