@@ -1,0 +1,23 @@
+{
+  "name": "trailblaze",
+  "owner": {
+    "name": "Elias Medawar"
+  },
+  "description": "Marketplace for Trailblaze — AI Playwright testing & recording for Claude Code.",
+  "version": "0.1.0",
+  "plugins": [
+    {
+      "name": "trailblaze",
+      "source": "./",
+      "description": "AI Playwright testing & recording: describe tests in natural language, let Claude Code discover them once, then replay deterministically forever — with auto-healing, reports, and a persistent board. No external AI API.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Elias Medawar"
+      },
+      "homepage": "https://github.com/EliasMedawarPrivate/trailblaze",
+      "repository": "https://github.com/EliasMedawarPrivate/trailblaze",
+      "license": "MIT",
+      "keywords": ["playwright", "testing", "e2e", "ai", "auto-healing", "claude-code"]
+    }
+  ]
+}
