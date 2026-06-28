@@ -1,0 +1,3 @@
+static:
+  adminEmail: "admin@example.com"
+  adminPassword: "correct-horse-battery-staple"

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Run · Create Customer</title>
+<style>
+:root{
+  --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --border:#2a2f3a;
+  --text:#e6e9ef; --muted:#9aa4b2; --accent:#6ea8fe;
+  --pass:#3fb950; --fail:#f85149; --skip:#d29922; --heal:#a371f7;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1100px;margin:0 auto;padding:24px}
+header.app{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+header.app .logo{font-weight:700;font-size:20px;letter-spacing:.5px}
+header.app .logo span{color:var(--accent)}
+.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px}
+.card .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.card .v{font-size:20px;font-weight:600;margin-top:4px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.badge.passed{background:rgba(63,185,80,.15);color:var(--pass)}
+.badge.failed{background:rgba(248,81,73,.15);color:var(--fail)}
+.badge.skipped{background:rgba(210,153,34,.15);color:var(--skip)}
+.badge.healed{background:rgba(163,113,247,.15);color:var(--heal)}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+tr:hover td{background:var(--panel2)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;margin:16px 0}
+.section h2{margin:0 0 8px;font-size:15px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.kvs{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:12px}
+.fail-box{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.4);border-radius:8px;padding:12px;margin-top:8px}
+.heal-box{background:rgba(163,113,247,.08);border:1px solid rgba(163,113,247,.4);border-radius:8px;padding:12px;margin-top:8px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.thumbs a{display:block}
+.thumbs img{height:90px;border:1px solid var(--border);border-radius:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.dot.passed{background:var(--pass)}.dot.failed{background:var(--fail)}.dot.skipped{background:var(--skip)}
+.diff .from{color:var(--fail)}.diff .to{color:var(--pass)}
+footer{margin:28px 0 8px;color:var(--muted);font-size:12px;text-align:center}
+.controls{display:flex;gap:8px;margin:12px 0}
+.controls input,.controls select{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:8px 10px;font-size:13px}
+</style>
+
+</head><body>
+<div class="wrap">
+<header class="app"><div class="logo">🔥 <span>Trailblaze</span></div><div class="muted">Run · Create Customer</div></header>
+
+  <div class="grid">
+    <div class="card"><div class="k">Status</div><div class="v"><span class="badge passed">passed</span></div></div>
+    <div class="card"><div class="k">Duration</div><div class="v">2.04 s</div></div>
+    <div class="card"><div class="k">Profile</div><div class="v">admin</div></div>
+    <div class="card"><div class="k">Environment</div><div class="v">local</div></div>
+    <div class="card"><div class="k">Passed</div><div class="v">8</div></div>
+    <div class="card"><div class="k">Failed</div><div class="v">0</div></div>
+    <div class="card"><div class="k">Skipped</div><div class="v">0</div></div>
+    <div class="card"><div class="k">Mode</div><div class="v">dry-run</div></div>
+  </div>
+  <div class="section">
+    <div class="kvs">
+      <span class="chip">test: <code>create_customer</code></span>
+      <span class="chip">version: v1</span>
+      <span class="chip">started: 2026-06-28T15:12:00.000Z</span>
+      <span class="chip">baseURL: http://localhost:3000</span>
+      <span class="chip">locale: en</span>
+      <span class="chip">source: <code>generated/instructions/create_customer.yaml</code></span>
+    </div>
+    <p class="muted" style="margin:10px 0 0">Reused: <code>login</code></p>
+  </div><div class="section"><h2>Steps</h2>
+    <table><thead><tr><th>Step</th><th>Action</th><th>Status</th><th>Time</th><th>Shots</th><th>Error</th></tr></thead>
+    <tbody><tr>
+      <td><span class="dot passed"></span>dependency:login / <code>goto_login</code></td>
+      <td>goto /login</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr><tr>
+      <td><span class="dot passed"></span>dependency:login / <code>email</code></td>
+      <td>fill testId=email = &quot;admin@example.com&quot;</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr><tr>
+      <td><span class="dot passed"></span>dependency:login / <code>password</code></td>
+      <td>fill testId=password = &quot;correct-horse-battery-staple&quot;</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr><tr>
+      <td><span class="dot passed"></span>dependency:login / <code>submit</code></td>
+      <td>click testId=login-submit</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr><tr>
+      <td><span class="dot passed"></span><code>open</code></td>
+      <td>goto /customers</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr><tr>
+      <td><span class="dot passed"></span><code>new</code></td>
+      <td>click testId=new-customer</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr><tr>
+      <td><span class="dot passed"></span><code>company</code></td>
+      <td>fill testId=company-name = &quot;Acme Wattle SA&quot;</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr><tr>
+      <td><span class="dot passed"></span><code>save</code></td>
+      <td>click testId=save</td>
+      <td><span class="badge passed">passed</span></td>
+      <td class="mono">120 ms</td>
+      <td></td>
+      <td></td>
+    </tr></tbody></table></div><div class="section"><h2>Assertions</h2><table><thead><tr><th>Assertion</th><th>Status</th><th>Detail</th></tr></thead><tbody><tr><td>visible text=Acme Wattle SA</td><td><span class="badge passed">passed</span></td>
+      <td></td></tr></tbody></table></div>
+<footer>Generated by Trailblaze — AI Playwright Testing &amp; Recording System</footer>
+</div>
+
+</body></html>

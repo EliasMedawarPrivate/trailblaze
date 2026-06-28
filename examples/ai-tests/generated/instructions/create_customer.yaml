@@ -1,0 +1,27 @@
+# Deterministic replay instructions for `create_customer` (LLM-free).
+id: create_customer
+name: Create Customer
+profile: admin
+requires:
+  - login
+data:
+  companyName: "{{random.companyName}}"
+meta:
+  discoveredAt: "2026-06-28T15:11:00Z"
+  discoveredBy: claude-opus-4-8
+  baseURL: "http://localhost:3000"
+steps:
+  - id: open
+    action: { goto: /customers }
+  - id: new
+    action: { click: { testId: new-customer, translationKey: customers.new, role: button } }
+  - id: company
+    action: { fill: { testId: company-name, value: "{{companyName}}" } }
+    screenshot: after
+  - id: save
+    action: { click: { testId: save, translationKey: common.save, role: button } }
+    capture:
+      customerId:
+        fromAttribute: { selector: "[data-customer-id]", name: data-customer-id }
+expected:
+  - visible: { text: "{{companyName}}" }

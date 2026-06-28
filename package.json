@@ -1,0 +1,32 @@
+{
+  "name": "trailblaze",
+  "version": "0.1.0",
+  "description": "AI-assisted Playwright testing: describe tests in natural language, let AI blaze the trail once, then replay deterministically forever — no LLM in the normal path.",
+  "keywords": [
+    "playwright",
+    "testing",
+    "e2e",
+    "ai",
+    "claude",
+    "auto-healing",
+    "claude-code-plugin"
+  ],
+  "license": "MIT",
+  "author": "Elias Medawar",
+  "type": "commonjs",
+  "bin": {
+    "trailblaze": "src/cli.js"
+  },
+  "main": "src/cli.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node test/run.js",
+    "trailblaze": "node src/cli.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.0",
+    "playwright": "^1.48.0"
+  }
+}

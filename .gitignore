@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Trailblaze runtime artifacts (transient, regenerated per run)
+# Note: examples/ai-tests/* IS committed as a worked sample; these patterns
+# apply to real projects that adopt Trailblaze.
+ai-tests/artifacts/
+ai-tests/reports/runs/
+ai-tests/data/runtime-values.json
+
+# Playwright
+playwright-report/
+test-results/
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/

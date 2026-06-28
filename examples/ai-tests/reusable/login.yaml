@@ -1,0 +1,13 @@
+# Reusable workflow — referenced by other tests via `requires: [login]`.
+# This is the INTENT (natural language). Discovery produces the deterministic
+# version in generated/instructions/login.yaml.
+id: login
+name: Login
+profile: admin
+steps:
+  - Go to the login page
+  - Enter the admin email
+  - Enter the admin password
+  - Click sign in
+expected:
+  - The dashboard is visible

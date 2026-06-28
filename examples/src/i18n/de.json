@@ -1,0 +1,5 @@
+{
+  "common": { "save": "Speichern", "cancel": "Abbrechen" },
+  "auth": { "signIn": "Anmelden", "signOut": "Abmelden" },
+  "customers": { "new": "Neuer Kunde", "title": "Kunden" }
+}

@@ -1,0 +1,11 @@
+profiles:
+  admin:
+    description: "Administrator account"
+    storageDir: artifacts/profiles/admin
+    viewport: { width: 1440, height: 900 }
+  userA:
+    description: "Standard user A"
+    storageDir: artifacts/profiles/userA
+  userB:
+    description: "Standard user B"
+    storageDir: artifacts/profiles/userB

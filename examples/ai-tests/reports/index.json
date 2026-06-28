@@ -1,0 +1,16 @@
+{
+  "runs": [
+    {
+      "runId": "2026-06-28T15-12-00-000Z",
+      "id": "create_customer",
+      "name": "Create Customer",
+      "status": "passed",
+      "profile": "admin",
+      "durationMs": 2040,
+      "startedAt": "2026-06-28T15:12:00.000Z",
+      "mode": "dry-run",
+      "healed": false,
+      "report": "runs/2026-06-28T15-12-00-000Z.html"
+    }
+  ]
+}

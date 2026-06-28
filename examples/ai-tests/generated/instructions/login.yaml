@@ -1,0 +1,22 @@
+# Deterministic replay instructions for `login` (LLM-free).
+# Produced by discovery; edit by hand only with care, then re-run codegen.
+id: login
+name: Login
+profile: admin
+data: {}
+meta:
+  discoveredAt: "2026-06-28T15:10:00Z"
+  discoveredBy: claude-opus-4-8
+  baseURL: "http://localhost:3000"
+steps:
+  - id: goto_login
+    action: { goto: /login }
+  - id: email
+    action: { fill: { testId: email, value: "{{static.adminEmail}}" } }
+  - id: password
+    action: { fill: { testId: password, value: "{{static.adminPassword}}" } }
+  - id: submit
+    action: { click: { testId: login-submit, translationKey: auth.signIn, role: button } }
+    screenshot: after
+expected:
+  - visible: { testId: dashboard }

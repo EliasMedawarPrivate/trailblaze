@@ -1,0 +1,5 @@
+{
+  "common": { "save": "Save", "cancel": "Cancel" },
+  "auth": { "signIn": "Sign in", "signOut": "Sign out" },
+  "customers": { "new": "New Customer", "title": "Customers" }
+}

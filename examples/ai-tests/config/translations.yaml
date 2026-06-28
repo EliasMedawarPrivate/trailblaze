@@ -1,0 +1,6 @@
+locale: en
+fallbackLocale: en
+onMissingKey: warn
+translationFiles:
+  - src/i18n/en.json
+  - src/i18n/de.json

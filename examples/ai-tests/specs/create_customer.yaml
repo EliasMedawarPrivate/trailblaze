@@ -1,0 +1,19 @@
+# Natural-language test specification (the intent).
+# Run `trailblaze discover create_customer` to turn this into a deterministic test.
+id: create_customer
+name: Create Customer
+profile: admin
+requires:
+  - login
+data:
+  companyName: "{{random.companyName}}"
+steps:
+  - Open the customers page
+  - Click New Customer
+  - Enter the company name
+  - Save the customer
+expected:
+  - The new customer appears in the list
+tags:
+  - smoke
+  - crm

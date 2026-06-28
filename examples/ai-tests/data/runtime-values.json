@@ -1,0 +1,12 @@
+{
+  "create_customer": {
+    "vars": {
+      "companyName": "Acme Wattle SA"
+    },
+    "steps": {
+      "save": {
+        "customerId": "dry-customerId"
+      }
+    }
+  }
+}
