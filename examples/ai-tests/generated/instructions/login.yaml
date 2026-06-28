@@ -6,7 +6,7 @@ profile: admin
 data: {}
 meta:
   discoveredAt: "2026-06-28T15:10:00Z"
-  discoveredBy: claude-opus-4-8
+  discoveredBy: claude-code
   baseURL: "http://localhost:3000"
 steps:
   - id: goto_login

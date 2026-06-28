@@ -1,16 +1,25 @@
 ---
-description: Discover a test — AI drives the browser once and records a deterministic Playwright test
-argument-hint: "<spec-id> [--profile admin] [--headed]"
+description: Discover a test — drive the browser once and record a deterministic Playwright test
+argument-hint: "<spec-id> [--profile admin]"
+allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 ---
 
-Run Trailblaze discovery for `$ARGUMENTS`.
+Discover the test `$ARGUMENTS` by driving the browser yourself and recording each
+action deterministically. **You are the intelligence — do not call any external AI
+API.** Follow `skills/trailblaze/references/claude-discovery.md` exactly.
 
-Discovery uses AI **once** to explore the UI and record a deterministic, replayable
-test. It requires `ANTHROPIC_API_KEY`, Playwright installed, and Node 18+.
+CLI base: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js"`
 
-1. Ensure a spec exists at `ai-tests/specs/<id>.yaml`. If the user described the test
-   in natural language, first convert it into a spec following `skills/trailblaze/references/spec-format.md`.
-2. Run: `node <plugin>/src/cli.js discover $ARGUMENTS`.
-3. Report what was recorded: the new `generated/instructions/<id>.yaml`, the generated
-   `generated/playwright/<id>.spec.ts`, and the run report path.
-4. Remind the user that future runs should use **replay** (no AI).
+1. Ensure a spec exists at `ai-tests/specs/<id>.yaml` (write one from the user's
+   natural-language description first, per `references/spec-format.md`). Discover any
+   missing `requires:` dependencies first.
+2. `trailblaze start <id>` to initialize the instruction file.
+3. Open the app and perform each step with your browser tools. For each successful
+   action, pick the most stable selector (`selector-priority.md`) and record it:
+   `trailblaze record <id> --action '<json>' --step-id <s> [--screenshot after]`.
+   Use runtime variables (`{{random.*}}`, `{{static.*}}`, `{{steps.*}}`) and
+   translation keys instead of literals/visible text.
+4. Add assertions: `trailblaze expect <id> --assert '<json>'`.
+5. `trailblaze codegen <id>` then `trailblaze replay <id>` to validate determinism.
+6. Report the created instruction file, generated `*.spec.ts`, and the run report.
+   Remind the user future runs use `trailblaze replay` (no AI).

@@ -1,90 +1,73 @@
 'use strict';
 
 const path = require('path');
-const fsu = require('../util/fs');
 const log = require('../util/log');
 const specMod = require('../core/spec');
 const versioning = require('../core/versioning');
-const ai = require('../ai/client');
-const prompts = require('../ai/prompts');
 
-// Auto-heal a failed deterministic test.
-// 1) reproduce the failure (replay), 2) ask AI for a UI-only repair,
-// 3) build a candidate (NEVER touching `expected:`), 4) validate by replaying
-// the candidate, 5) on success version + persist; on failure keep old + report.
-async function heal(ctx, id, opts = {}) {
-  ai.assertAvailable();
+// Apply a Claude-authored UI repair, validate it by replay, and version it.
+//
+// There is NO LLM call here. Claude Code (the agent) inspects the failure context
+// (see analyze.failureContext), decides the UI-only fix, and passes it in as
+// `decision`. This module enforces the safety contract and the deterministic
+// validate+version mechanics:
+//   - only the failed step's ACTION is replaced (optionally a wait is inserted)
+//   - business assertions (`expected:`) are copied verbatim and never touched
+//   - the candidate is kept ONLY if it passes a replay validation
+//
+// decision: { stepId, action, addWaitBefore?, cause?, confidence?, note? }
+async function heal(ctx, id, decision = {}, opts = {}) {
   const replay = require('./replay');
-
   const current = specMod.loadInstructions(ctx, id);
   if (!current) throw new Error(`no instructions for "${id}" — discover it first.`);
 
-  let result = opts.result;
-  if (!result) result = await replay.runTest(ctx, id, { profile: opts.profile, headless: opts.headless !== false });
-  if (result.status !== 'failed') {
-    log.ok(`${id} passed — no healing needed.`);
-    return { healed: false, reason: 'passed' };
+  const stepId = decision.stepId;
+  const failedStep = (current.steps || []).find((s) => s.id === stepId);
+  if (!failedStep) throw new Error(`step "${stepId}" not found in ${id} instructions.`);
+  if (!decision.action || typeof decision.action !== 'object') {
+    throw new Error('heal requires a repaired --action object (UI-only).');
   }
 
-  const failure = result.failure || {};
-  const failedStep = (current.steps || []).find((s) => s.id === failure.stepId);
-  if (!failedStep) {
-    return { healed: false, reason: 'failure not attributable to a known step', failure };
-  }
-
-  const dom = failure.dom ? safeRead(absFromReport(ctx, failure.dom)) : '';
-  const proposal = await ai.askJSON({
-    model: ctx.config.ai.model,
-    maxTokens: ctx.config.ai.maxTokens,
-    system: prompts.healSystem(),
-    prompt: prompts.healPrompt({ failure, step: failedStep, dom, logs: result.logs }),
-  });
-
-  if (!proposal.repairable || !proposal.newAction) {
-    log.warn(`not auto-repairable (cause: ${proposal.cause}). ${proposal.recommendation || ''}`);
-    return { healed: false, reason: 'not-repairable', proposal };
-  }
-
-  // Build candidate doc — UI repair only. `expected:` is copied verbatim.
-  const candidate = buildCandidate(current, failedStep.id, proposal);
+  const candidate = buildCandidate(current, stepId, decision);
 
   // Validate by replaying the candidate (no disk write yet).
   const validation = await replay.runTest(ctx, id, {
     instrDoc: candidate,
     profile: opts.profile,
+    dryRun: !!opts.dryRun,
     headless: opts.headless !== false,
+    runId: opts.runId,
+    seed: opts.seed,
   });
 
   if (validation.status !== 'passed') {
-    log.error(`healing candidate failed validation — keeping old version. Human review recommended.`);
-    return { healed: false, reason: 'validation-failed', proposal, validation };
+    log.error(`healing candidate failed validation — keeping the old version. Human review recommended.`);
+    return { healed: false, reason: 'validation-failed', validation };
   }
 
-  // Persist a new healed version + diff.
   const changes = versioning.diffInstructions(current, candidate);
   const { file, version } = versioning.writeHealed(ctx, id, candidate, {
     healedAt: new Date().toISOString(),
-    model: ctx.config.ai.model,
-    confidence: proposal.confidence,
-    cause: proposal.cause,
-    recommendation: proposal.recommendation || 'Auto-applied UI repair; review the change.',
+    healedBy: 'claude-code',
+    confidence: decision.confidence != null ? decision.confidence : null,
+    cause: decision.cause || 'ui-change',
+    recommendation: decision.note || 'UI-only repair authored by Claude Code; validated by replay.',
     changes,
     validated: true,
   });
-  log.ok(`healed -> ${path.relative(ctx.root, file)} (v${version}, confidence ${proposal.confidence})`);
-  return { healed: true, file, version, changes, proposal, validation };
+  log.ok(`healed -> ${path.relative(ctx.root, file)} (v${version})`);
+  return { healed: true, file, version, changes, validation };
 }
 
-// Guard: assertions are immutable. We rebuild the doc from `current`, replacing
-// only the failed step's action (and optionally inserting a wait before it).
-function buildCandidate(current, stepId, proposal) {
+// Rebuild the doc, replacing ONLY the failed step's action (and optionally
+// inserting a wait before it). `expected:` is copied verbatim — assertions are
+// immutable to the healer.
+function buildCandidate(current, stepId, decision) {
   const steps = [];
   for (const s of current.steps) {
     if (s.id === stepId) {
-      if (proposal.addWaitBefore) {
-        steps.push({ id: `${stepId}_wait`, action: proposal.addWaitBefore });
-      }
-      steps.push(Object.assign({}, s, { action: proposal.newAction }));
+      if (decision.addWaitBefore) steps.push({ id: `${stepId}_wait`, action: decision.addWaitBefore });
+      steps.push(Object.assign({}, s, { action: decision.action }));
     } else {
       steps.push(s);
     }
@@ -99,17 +82,6 @@ function buildCandidate(current, stepId, proposal) {
     steps,
     expected: current.expected, // verbatim — never modified by the healer
   };
-}
-
-function absFromReport(ctx, rel) {
-  return path.resolve(path.join(ctx.dir('reports'), 'runs'), rel);
-}
-function safeRead(p) {
-  try {
-    return fsu.readText(p);
-  } catch {
-    return '';
-  }
 }
 
 module.exports = { heal, buildCandidate };

@@ -201,5 +201,25 @@ license, README, and a clean working example; plan.md present in the repo.
 ## Notes / risks
 - Hand-rolled YAML is intentionally minimal (covers the spec's structures); README documents
   the supported subset. Can swap to `yaml` dep later without changing call sites (`util/yaml.js`).
-- Live Playwright/AI not exercised here due to Node 16 + no browser/key; covered by the
+- Live Playwright not exercised here due to Node 16 + no browser; covered by the
   dry-run simulator + documented manual steps so nothing ships unverifiable.
+
+## Revision — Claude Code IS the AI layer (no external API)
+
+Per follow-up: the tests run **inside Claude Code**, and discovery/analysis/healing are
+performed by the **Claude Code agent itself** using its own browser + file tools — there
+is **no Anthropic API client and no API key** in the plugin. Changes applied:
+
+- Removed the `@anthropic-ai/sdk` dependency and the entire `src/ai/` layer; removed the
+  automated `discover.js` driver and the now-dead `ai:` config block.
+- The Skill teaches Claude *how* to discover/heal (new `references/claude-discovery.md`
+  and `references/claude-healing.md`), uses `${CLAUDE_PLUGIN_ROOT}` paths, and declares
+  `allowed-tools` in frontmatter (confirmed against Claude Code docs).
+- The plugin exposes deterministic primitives the agent drives: `start` / `record` /
+  `expect` (authoring during discovery), `context` (write a failure bundle for the agent
+  to read), and `heal --step --action …` (apply a Claude-decided UI-only fix, validate by
+  replay, version it). Replay / codegen / reports / board are unchanged and AI-free.
+- Slash commands rewritten to instruct Claude to do the work with its own tools.
+- Tests updated/extended → **44 passing**: added `authoring.test.js`; heal/versioning
+  tests use the new decision shape; spec validation now allows free-text `expected:` in
+  specs; `resolver.makeLoader` prefers deterministic instructions for execution.

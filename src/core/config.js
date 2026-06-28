@@ -9,7 +9,6 @@ const DEFAULTS = {
   locale: 'en',
   defaultProfile: 'admin',
   timeouts: { action: 15000, navigation: 30000 },
-  ai: { model: 'claude-opus-4-8', maxTokens: 4096 },
   artifacts: { video: false, trace: true },
   dirs: {
     specs: 'specs',

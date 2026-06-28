@@ -1,23 +1,45 @@
 ---
 name: trailblaze
 description: >-
-  AI-assisted Playwright testing. Describe an end-to-end test in natural language;
-  Trailblaze uses AI ONCE to discover the flow in a real browser, records it as a
-  deterministic instruction file + a runnable Playwright test, then replays it forever
-  without any LLM. AI is reserved for discovery, failure analysis, auto-healing, and
-  random data generation. Use when the user wants to author, run, replay, auto-heal,
-  or report on browser E2E tests under an `/ai-tests` folder.
+  Author, run, replay, triage, and auto-heal browser end-to-end tests under an
+  `/ai-tests` folder. Describe a test in natural language; YOU (Claude Code) drive
+  the browser once to discover the flow, recording it as a deterministic instruction
+  file + a runnable Playwright test that then replays forever with NO LLM. Use this
+  when the user wants to create, discover, record, replay, debug, heal, or report on
+  Playwright E2E tests. The intelligence is Claude Code itself — there is no external
+  AI API; replay is pure Playwright.
+allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 ---
 
 # Trailblaze — AI Playwright Testing & Recording System
 
-Trailblaze is the **source of truth** for how AI-managed Playwright tests are
+Trailblaze is the **source of truth** for how Claude-managed Playwright tests are
 specified, stored, executed, healed, and reported. The companion **plugin** (the
-`trailblaze` CLI under `src/`) does the work; this Skill defines the contract.
+`trailblaze` CLI, run as `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js"`) provides the
+deterministic mechanics; **this Skill tells Claude Code how to do the agentic parts**
+(discovery, triage, healing) using its own tools.
 
-> Core principle: **AI helps create tests, not run them.** Every successful AI
-> interaction reduces future AI dependency. After the first successful discovery a
-> test is fully deterministic and runs in local dev and CI without an LLM.
+> Core principle: **the agent helps create tests, not run them.** Discovery, failure
+> analysis, and auto-healing are performed by **Claude Code** — using its browser and
+> file tools — not by any LLM API embedded in the plugin. Every successful discovery
+> reduces future agent involvement: once recorded, a test is fully deterministic and
+> replays in local dev and CI with **no LLM at all**.
+
+## Who provides the intelligence
+
+| Job | Who does it |
+|---|---|
+| Understand the UI, choose elements, decide the next action (discovery) | **Claude Code** (browser tools + reasoning) |
+| Persist a recorded step / assertion to the deterministic file | `trailblaze start \| record \| expect` (plugin) |
+| Run the test deterministically | `trailblaze replay` (plugin, **no AI**) |
+| Explain a failure, decide a repair | **Claude Code** (reads the failure bundle) |
+| Apply + validate + version a repair | `trailblaze heal` (plugin, **no AI**) |
+
+The plugin never calls an external model. When this Skill says "discover" or "heal",
+**Claude Code is the actor**, and it persists every decision through the CLI so the
+result is a transparent, deterministic file. See:
+- `references/claude-discovery.md` — exact discovery procedure for Claude
+- `references/claude-healing.md` — exact triage & healing procedure for Claude
 
 ---
 
@@ -211,23 +233,25 @@ A test selects one via `profile:`; multi-user specs may drive several.
 
 ## Execution modes
 
-| Mode | AI? | Purpose |
+| Mode | Actor | Purpose |
 |---|---|---|
-| **Discover** | yes | AI explores the UI in a real browser, executes the test, records every successful action, captures selectors/screenshots/traces, and emits deterministic instructions + a Playwright test. |
-| **Replay** | **no** | Executes deterministic instructions with plain Playwright. The normal path. |
-| **Analyze** | yes | Read-only: AI explains a failure (no changes). |
-| **Auto-Heal** | yes | Attempts to repair a failed deterministic test, validates the repair, and versions it on success. |
+| **Discover** | Claude Code | Claude drives a real browser, decides each action, and records every successful one via `trailblaze record`, emitting deterministic instructions + a Playwright test. |
+| **Replay** | plugin (no AI) | Executes deterministic instructions with plain Playwright. The normal path. |
+| **Analyze** | Claude Code | `trailblaze context <id>` writes a failure bundle; Claude reads it and explains the cause. No changes. |
+| **Auto-Heal** | Claude Code + plugin | Claude decides a UI-only repair; `trailblaze heal` applies it, validates by replay, and versions it on success. |
 
-Lifecycle details: `references/workflow.md`.
+Lifecycle details: `references/workflow.md`. Step-by-step agent procedures:
+`references/claude-discovery.md`, `references/claude-healing.md`.
 
 ---
 
 ## Auto-healing rules
 
-When replay fails, the plugin collects: screenshot, DOM snapshot, trace, logs,
-current URL, failed selector, expected action — then invokes the LLM to classify the
-cause (selector change, renamed button, moved element, timing, loading, layout, UI
-redesign, business-logic change, or a real application bug).
+When replay fails, `trailblaze context <id>` collects: screenshot, DOM snapshot,
+trace, logs, current URL, failed selector, and attempted action into a bundle.
+**Claude Code reads that bundle** and classifies the cause (selector change, renamed
+button, moved element, timing, loading, layout, UI redesign, business-logic change,
+or a real application bug) — no external model is called.
 
 - If **repairable** (UI-related): create a repaired deterministic version, **validate
   it by replaying**, and only if validation passes → store it, version it, repoint the
@@ -273,9 +297,25 @@ latest report link, auto-healed tests, unstable tests, and tests requiring revie
 - Capture screenshots at named checkpoints for meaningful reports.
 - Keep business assertions in `expected:`; the healer will never touch them.
 
-## How the plugin uses this Skill
+## CLI commands (run via the plugin)
 
-The `trailblaze` CLI (`src/cli.js`) reads `/ai-tests`, resolves dependencies,
-translations, and variables, and runs the selected mode. Commands:
-`trailblaze init | discover <id> | replay <id> | analyze <id> | heal <id>`
-(also surfaced as Claude Code slash commands under `commands/`).
+Invoke as `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js" <command>` (or `trailblaze <command>`
+if installed globally). All commands operate on the nearest `/ai-tests` folder.
+
+Deterministic (no agent needed):
+- `init` — scaffold `/ai-tests`
+- `replay <id> [--dry-run]` — run deterministic instructions (never uses AI)
+- `codegen <id>` — (re)generate the Playwright `*.spec.ts`
+- `list`, `board`
+
+Authoring — used **by Claude during discovery** (Claude supplies the decisions):
+- `start <id> [--profile p] [--force]` — initialize an empty instruction file from the spec
+- `record <id> --action '<json>' [--step-id s] [--screenshot after] [--capture '<json>']`
+- `record <id> --goto <path> [--step-id s]` — convenience for a goto step
+- `expect <id> --assert '<json>'` — append a top-level assertion
+
+Triage & repair — used **by Claude** (deterministic validate+version, no AI):
+- `context <id> [--dry-run]` — write a failure-context bundle for Claude to read
+- `heal <id> --step <s> --action '<json>' [--add-wait '<json>'] [--cause c] [--confidence n] [--note "…"]`
+
+These are surfaced as Claude Code slash commands under `commands/`.

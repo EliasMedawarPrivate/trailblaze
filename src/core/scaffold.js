@@ -58,12 +58,11 @@ defaultProfile: admin
 timeouts:
   action: 15000
   navigation: 30000
-ai:
-  model: claude-opus-4-8   # used ONLY by discover/analyze/heal
-  maxTokens: 4096
 artifacts:
   video: false
   trace: true
+# No AI/model config: discovery & healing are performed by Claude Code itself,
+# not by an API call from this tool. Replay never uses AI.
 `;
 
 const PROFILES = `# Three isolated, persistent browser profiles.
@@ -111,14 +110,25 @@ project's AI-assisted Playwright tests.
 - \`data/\` — static test data + runtime values
 - \`config/\` — configuration, profiles, translations
 
-Common commands:
+Discovery and healing are performed by **Claude Code** (its browser + file tools) — not
+by any AI API in the tool. Claude persists each decision through deterministic commands.
+Replay never uses AI.
 
 \`\`\`bash
-trailblaze discover <id>     # AI records a deterministic test (needs API key + browser)
-trailblaze replay <id>       # deterministic, no AI
-trailblaze replay <id> --dry-run   # simulate (no browser) to validate wiring
-trailblaze analyze <id>      # AI explains a failure
-trailblaze heal <id>         # AI repairs a failed test, validates + versions it
+# Discovery (ask Claude Code): /trailblaze-discover <id>
+#   Claude runs, under the hood:
+trailblaze start <id>                       # init instruction file from the spec
+trailblaze record <id> --action '<json>'    # one per recorded step
+trailblaze expect <id> --assert '<json>'    # business assertions
+trailblaze codegen <id>                     # emit Playwright *.spec.ts
+
+# Deterministic (no agent):
+trailblaze replay <id>                      # run with plain Playwright
+trailblaze replay <id> --dry-run            # simulate (no browser) to validate wiring
+
+# Triage & repair (ask Claude Code): /trailblaze-analyze <id>, /trailblaze-heal <id>
+trailblaze context <id>                     # write a failure bundle for Claude to read
+trailblaze heal <id> --step <s> --action '<json>'   # Claude's UI fix; validated+versioned
 \`\`\`
 `;
 

@@ -33,7 +33,7 @@ test('heal: buildCandidate replaces only the failed action and never touches exp
     expected: [{ visible: { text: '{{companyName}}' } }],
   };
   const cand = buildCandidate(current, 'save', {
-    newAction: { click: { testId: 'save-customer' } },
+    action: { click: { testId: 'save-customer' } },
     addWaitBefore: { waitFor: { testId: 'save-customer', state: 'visible' } },
   });
   // expected is identical (assertions are immutable)

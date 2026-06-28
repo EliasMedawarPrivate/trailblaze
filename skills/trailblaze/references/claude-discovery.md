@@ -1,0 +1,90 @@
+# Discovery procedure for Claude Code
+
+This is the step-by-step you (Claude Code) follow to discover a test. You ARE the
+intelligence — there is no LLM API in the plugin. You observe the UI, decide the
+action, and persist each decision through the CLI so the result is a deterministic,
+human-readable file.
+
+Run the CLI as: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js" <command> [--root <projectRoot>]`
+(the `--root` is the project that contains `/ai-tests`; omit it if you're in that dir).
+
+## 0. Preconditions
+
+- An `/ai-tests` folder exists (`trailblaze init` if not).
+- A spec describing intent exists at `specs/<id>.yaml` (or `reusable/<id>.yaml`). If
+  the user gave only a natural-language description, first write that spec following
+  `spec-format.md`.
+- The app under test is reachable at the configured `baseURL`.
+- Any `requires:` dependencies have already been discovered (they need their own
+  `generated/instructions/*.yaml` to be replayable inside this test). Discover them
+  first if missing.
+
+## 1. Initialize the instruction file
+
+```
+trailblaze start <id>            # copies id/name/profile/requires/data from the spec
+```
+
+## 2. Drive the browser and record each step
+
+Use your browser tools (Claude-in-Chrome MCP, or launch the app) to perform the
+spec's steps one at a time. For each natural-language step:
+
+1. **Observe** the current page (read the accessibility tree / DOM).
+2. **Choose a selector** using the priority in `selector-priority.md`: prefer
+   `testId`, then `selector`, then `translationKey`, then `role`+`name`, … Avoid raw
+   visible `text`/`css` unless nothing better exists. Where helpful, include one or
+   two fallbacks in the same selector object to make future healing cheaper.
+3. **Perform** the action in the browser to confirm it works.
+4. **Record** it deterministically:
+
+```
+trailblaze record <id> --step-id open   --goto /customers
+trailblaze record <id> --step-id new    --action '{"click":{"testId":"new-customer","translationKey":"customers.new","role":"button"}}'
+trailblaze record <id> --step-id company --action '{"fill":{"testId":"company-name","value":"{{companyName}}"}}' --screenshot after
+trailblaze record <id> --step-id save   --action '{"click":{"testId":"save","translationKey":"common.save"}}' \
+  --capture '{"customerId":{"fromAttribute":{"selector":"[data-customer-id]","name":"data-customer-id"}}}'
+```
+
+Rules while recording:
+- Use **runtime variables** instead of literals where the spec implies generated data:
+  `{{random.companyName}}`, `{{random.email}}`, `{{static.adminEmail}}`,
+  `{{steps.<id>.<field>}}` for values captured earlier. (Declare random ones in the
+  spec's `data:`; `start` copies them.)
+- Use **translation keys**, not visible strings, when the UI text is localized.
+- Keep one action per `record` call; give each step a meaningful `--step-id`.
+
+## 3. Record the assertions
+
+Translate the spec's `expected:` (natural language) into structured assertions:
+
+```
+trailblaze expect <id> --assert '{"visible":{"text":"{{companyName}}"}}'
+```
+
+See `actions.md` for the full assertion grammar. These are the business checks — the
+healer will never modify them later.
+
+## 4. Generate the Playwright test and validate determinism
+
+```
+trailblaze codegen <id>          # writes generated/playwright/<id>.spec.ts
+trailblaze replay <id>           # deterministic run, NO AI; writes report + board
+```
+
+If replay passes, discovery is complete: the test is now deterministic and will
+replay forever without you. If it fails, fix the offending recorded step (re-run
+`record` for that `--step-id`, or edit the instruction YAML directly) and replay again.
+
+## 5. Report back
+
+Tell the user what was created: `generated/instructions/<id>.yaml`, the generated
+`*.spec.ts`, the run report (`reports/latest.html`), and the board
+(`board/index.html`). Remind them that future runs use plain `trailblaze replay`.
+
+## Tips
+
+- You can validate wiring without a live browser using `trailblaze replay <id> --dry-run`.
+- If a step has no stable selector, ask the developer to add a `data-testid`; record a
+  `role`/`label` fallback in the meantime.
+- Prefer `waitFor` over `waitForTimeout`.

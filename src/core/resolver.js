@@ -34,22 +34,24 @@ function resolveChain(rootId, loader) {
   return order; // dependencies only, in run order
 }
 
-// Convenience: build a loader from an ai-tests context that reads reusable
-// specs first, then falls back to specs/instructions.
+// Convenience: build a loader from an ai-tests context. For EXECUTION we need a
+// dependency's deterministic INSTRUCTIONS, so those are preferred; we fall back
+// to a reusable spec, then a regular spec, only to read the `requires` graph
+// (e.g. when computing the chain before everything is discovered).
 function makeLoader(ctx) {
   const cache = {};
   return function load(id) {
     if (cache[id]) return cache[id];
     let s = null;
     try {
-      s = spec.loadById(ctx, id, { reusable: true });
+      s = spec.loadInstructions(ctx, id); // deterministic, executable
     } catch {
+      s = null;
+    }
+    if (!s) {
       try {
-        s = spec.loadInstructions(ctx, id);
+        s = spec.loadById(ctx, id, { reusable: true });
       } catch {
-        s = null;
-      }
-      if (!s) {
         try {
           s = spec.loadById(ctx, id, { reusable: false });
         } catch {
@@ -57,7 +59,7 @@ function makeLoader(ctx) {
         }
       }
     }
-    if (!s) throw new Error(`required test "${id}" not found in reusable/ or specs/`);
+    if (!s) throw new Error(`required test "${id}" not found as instructions, reusable/, or specs/`);
     cache[id] = s;
     return s;
   };

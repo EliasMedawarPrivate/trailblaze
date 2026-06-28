@@ -1,17 +1,18 @@
 # 🔥 Trailblaze
 
 **AI Playwright Testing & Recording System.** Describe an end-to-end test in plain
-English. Trailblaze uses AI **once** to discover the flow in a real browser and records
-it as a deterministic, replayable Playwright test — then replays it forever **without any
-LLM**. AI is reserved for the moments it actually adds value: discovery, failure analysis,
-auto-healing, and random test-data generation.
+English. **Claude Code** drives the browser **once** to discover the flow and records it
+as a deterministic, replayable Playwright test — which then replays forever **without any
+LLM**. The intelligence is Claude Code itself (its browser + file tools); there is **no
+external AI API and no API key** in this tool. Replay is pure Playwright.
 
 [![CI](https://github.com/EliasMedawarPrivate/trailblaze/actions/workflows/ci.yml/badge.svg)](https://github.com/EliasMedawarPrivate/trailblaze/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-> AI helps **create** tests, not run them. Every successful AI interaction reduces future
-> AI dependency. After the first successful discovery, a test is fully deterministic and
-> runs in local dev and CI with zero LLM calls.
+> The agent helps **create** tests, not run them. After the first successful discovery, a
+> test is fully deterministic and runs in local dev and CI with zero LLM calls. Discovery,
+> failure analysis, and healing are done by Claude Code using its own tools — the plugin
+> never calls a model.
 
 ---
 
@@ -32,55 +33,55 @@ combines both:
 ## How it works
 
 ```
- spec (intent)            DISCOVER (AI, once)            REPLAY (no AI, always)
- specs/<id>.yaml   ─────▶  drives a real browser,  ─────▶  plain Playwright over
- "Login, open CRM,         records every action,           generated/instructions/<id>.yaml
-  create a customer…"      captures selectors              + a runnable *.spec.ts for CI
+ spec (intent)         DISCOVER (Claude Code, once)      REPLAY (no AI, always)
+ specs/<id>.yaml   ─────▶  Claude drives the browser, ─────▶  plain Playwright over
+ "Login, open CRM,         decides + records each step        generated/instructions/<id>.yaml
+  create a customer…"      via `trailblaze record`            + a runnable *.spec.ts for CI
                                   │
                           on failure │
                      ┌──────────────┴───────────────┐
                      ▼                               ▼
-            ANALYZE (AI, read-only)         AUTO-HEAL (AI)
-            explains the failure            repair UI-only → validate by replay
-                                            → version it (vN.healed) on success
-                                            → keep old + flag review on failure
+        ANALYZE (Claude, read-only)        AUTO-HEAL (Claude decides + plugin applies)
+        `trailblaze context` →             repair UI-only → `trailblaze heal` validates
+        Claude reads the bundle,           by replay → versions it (vN.healed) on success
+        explains the failure               → keeps old + flags review on failure
 ```
+
+**The AI is Claude Code.** Discovery, analysis, and healing are performed by the agent
+using its own browser and file tools; it persists every decision through deterministic
+CLI commands. The plugin contains **no model client** — replay is pure Playwright.
 
 Two components:
 
-- **Skill** (`skills/trailblaze/`) — the source of truth: spec format, folder layout,
-  selector priority, action vocabulary, healing rules, report/board formats.
-- **Plugin** (`src/`, a Node/Playwright CLI + Claude Code commands) — the executor:
-  parses specs, resolves dependencies/translations/variables, runs three isolated browser
-  profiles, records discoveries, replays deterministically, captures artifacts, auto-heals
-  and versions, and writes HTML reports + a persistent board.
+- **Skill** (`skills/trailblaze/`) — the source of truth + the procedures that tell
+  Claude Code how to discover and heal (`references/claude-discovery.md`,
+  `references/claude-healing.md`), plus spec format, selector priority, action
+  vocabulary, healing rules, and report/board formats.
+- **Plugin** (`src/`, a Node/Playwright CLI + Claude Code commands) — the deterministic
+  mechanics: parse specs, resolve dependencies/translations/variables, run three isolated
+  browser profiles, persist recorded steps, replay, capture artifacts, validate + version
+  healed repairs, and write HTML reports + a persistent board.
 
 ## Install
 
 ```bash
 git clone https://github.com/EliasMedawarPrivate/trailblaze.git
 cd trailblaze
-npm install                 # installs playwright + @anthropic-ai/sdk
+npm install                 # installs playwright (the only dependency)
 npx playwright install chromium
 ```
 
-Requirements: **Node 18+** for the browser/AI features (discover/replay/heal). The
-deterministic core and the test suite are dependency-free and also run on Node 16.
+Requirements: **Node 18+** for the browser features (discover/replay/heal against a real
+browser). The deterministic core and the test suite are dependency-free and also run on
+Node 16. **No AI API key is needed** — the intelligence is the Claude Code agent.
 
 ### As a Claude Code plugin
 
 This repo is a Claude Code plugin (`.claude-plugin/plugin.json`). Add it to a marketplace
 or point Claude Code at the repo, then use the slash commands:
 `/trailblaze-init`, `/trailblaze-discover`, `/trailblaze-replay`, `/trailblaze-analyze`,
-`/trailblaze-heal`.
-
-### Environment
-
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...   # only needed for discover / analyze / heal
-```
-
-Replay never needs an API key.
+`/trailblaze-heal`. The Skill auto-loads when you ask Claude to create/run/heal browser
+tests, and Claude does the discovery/healing for you.
 
 ## Quickstart
 
@@ -88,25 +89,26 @@ Replay never needs an API key.
 # 1. Scaffold the contract folder in your project
 trailblaze init
 
-# 2. Describe a test in ai-tests/specs/create_customer.yaml (see examples/)
-#    Then let AI discover & record it (needs API key + browser):
-trailblaze discover create_customer
+# 2. Describe a test in ai-tests/specs/create_customer.yaml (see examples/), then ask
+#    Claude Code to discover it (it drives the browser and records each step):
+#       /trailblaze-discover create_customer
+#    Under the hood Claude runs: trailblaze start / record / expect / codegen / replay
 
-# 3. From now on, replay deterministically — no AI:
+# 3. From now on, replay deterministically — no AI, no agent:
 trailblaze replay create_customer
 
 # 4. Validate wiring without a browser at all:
 trailblaze replay create_customer --dry-run
 
-# 5. If a run fails:
-trailblaze analyze create_customer   # AI explains why (read-only)
-trailblaze heal create_customer      # AI repairs UI-only, validates, versions it
+# 5. If a run fails, ask Claude:
+#       /trailblaze-analyze create_customer   # Claude reads the failure bundle, explains
+#       /trailblaze-heal create_customer      # Claude decides a UI fix; plugin validates+versions
 ```
 
 Open `ai-tests/reports/latest.html` for the run report and `ai-tests/board/index.html`
 for the persistent dashboard.
 
-### Try the bundled example (no API key, no browser)
+### Try the bundled example (no agent, no browser)
 
 ```bash
 node src/cli.js replay create_customer --dry-run --root examples
@@ -156,26 +158,32 @@ inspecting this directory alone. Full schemas live in
 
 ## Execution modes
 
-| Mode | AI? | What it does |
-|---|:--:|---|
-| `discover` | yes | AI explores the UI and records a deterministic test + Playwright code |
-| `replay` | **no** | Runs deterministic instructions with plain Playwright (the normal path) |
-| `analyze` | yes | Read-only: explains a failure |
-| `heal` | yes | Repairs a failed test (UI only), validates by replay, versions it |
+| Mode | Actor | What it does |
+|---|---|---|
+| `discover` | **Claude Code** | Claude drives the browser and records a deterministic test via `start`/`record`/`expect`; then `codegen` + `replay` to validate |
+| `replay` | plugin (no AI) | Runs deterministic instructions with plain Playwright (the normal path) |
+| `analyze` | **Claude Code** | `context` writes a failure bundle; Claude reads it and explains (read-only) |
+| `heal` | Claude + plugin | Claude decides a UI-only fix; `heal` applies it, validates by replay, versions it |
+
+CLI verbs the agent uses while discovering/healing: `start`, `record`, `expect`,
+`context`, `heal` (all deterministic — they persist the agent's decisions and never call
+a model).
 
 ## Development
 
 ```bash
-node test/run.js     # zero-dependency test suite (40 tests), runs on Node 16+
+node test/run.js     # zero-dependency test suite (44 tests), runs on Node 16+
 ```
 
-The deterministic core (`src/core`, `src/report`, dry-run replay, codegen) is fully unit-
-and integration-tested. Live browser/AI paths (`src/runner/profiles.js`, `discover`,
-`heal`, `analyze`) require Node 18+, Playwright, and an API key.
+The deterministic core (`src/core`, `src/report`, `src/runner` authoring/replay/heal/codegen,
+dry-run) is fully unit- and integration-tested with no external dependencies. Live
+browser paths (`src/runner/profiles.js`, `src/runner/engine.js`'s Playwright engine)
+require Node 18+ and Playwright. **No AI API key anywhere** — discovery/analysis/healing
+are performed by Claude Code.
 
 ## Design principles
 
-- AI should help create tests, not execute them repeatedly.
+- The agent should help create tests, not execute them repeatedly.
 - Tests must become deterministic after the first successful discovery.
 - All generated assets are transparent, editable, and version-controlled.
 - Generated Playwright tests run in local dev and CI/CD without an LLM.

@@ -78,15 +78,19 @@ function validate(doc, { mode = 'spec', source = '<doc>' } = {}) {
     });
   }
 
-  // validate top-level expected assertions shape (best-effort)
-  spec.expected.forEach((a, i) => {
-    if (!a || typeof a !== 'object') {
-      at(`expected #${i + 1} must be a mapping`);
-      return;
-    }
-    const keys = Object.keys(a).filter((k) => ASSERT_KEYS.includes(k));
-    if (keys.length === 0) at(`expected #${i + 1} has no known assertion (${ASSERT_KEYS.join(', ')})`);
-  });
+  // In a spec (intent), `expected:` may be free-text natural language; discovery
+  // turns it into structured assertions. Only enforce assertion shape for the
+  // deterministic instructions format.
+  if (mode === 'instructions') {
+    spec.expected.forEach((a, i) => {
+      if (!a || typeof a !== 'object') {
+        at(`expected #${i + 1} must be a mapping`);
+        return;
+      }
+      const keys = Object.keys(a).filter((k) => ASSERT_KEYS.includes(k));
+      if (keys.length === 0) at(`expected #${i + 1} has no known assertion (${ASSERT_KEYS.join(', ')})`);
+    });
+  }
 
   return { spec, errors };
 }

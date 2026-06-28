@@ -31,30 +31,43 @@ function parseArgs(argv) {
   return args;
 }
 
+function json(flag, name) {
+  if (flag == null || flag === true) return undefined;
+  try {
+    return JSON.parse(flag);
+  } catch (e) {
+    log.error(`--${name} must be valid JSON. Got: ${flag}\n  ${e.message}`);
+    process.exit(1);
+  }
+}
+
 const HELP = `🔥 Trailblaze v${VERSION} — AI Playwright Testing & Recording System
+
+The intelligence is Claude Code itself — there is NO LLM API in this tool.
+Claude performs discovery/analysis/healing using its own browser + file tools and
+drives these deterministic commands. Replay never needs Claude at all.
 
 Usage: trailblaze <command> [id] [options]
 
-Commands:
+Deterministic (no agent needed):
   init [--root <dir>]            Scaffold an /ai-tests folder
   list                          List specs and discovered tests
-  discover <id>                 AI records a deterministic test (needs API key + browser)
-  replay <id>                   Run deterministically (no AI)
-  analyze <id>                  AI explains a failure (read-only)
-  heal <id>                     AI repairs a failed test, validates + versions it
-  report                        Regenerate the run-history index
+  replay <id> [--dry-run]       Run deterministic instructions (no AI ever)
+  codegen <id>                  (Re)generate the Playwright *.spec.ts
   board                         Regenerate the board shell HTML
-  codegen <id>                  (Re)generate the Playwright test from instructions
 
-Options:
-  --root <dir>                  Project root to search for /ai-tests (default: cwd)
-  --profile <name>              Browser profile (admin|userA|userB|…)
-  --dry-run                     Simulate replay without a browser (validation)
-  --headed                      Run with a visible browser (discover/replay)
-  --reusable                    Treat <id> as a reusable spec (discover)
-  --seed <n>                    RNG seed for {{random.*}} (deterministic data)
-  --no-color                    Disable colored output
-  -h, --help, --version
+Authoring (used BY Claude during discovery — Claude supplies the decisions):
+  start  <id> [--profile p] [--force]         Init an empty instruction file from a spec
+  record <id> --action '<json>' [--step-id s] [--screenshot after] [--capture '<json>'] [--optional]
+  record <id> --goto <path> [--step-id s]     Convenience for a goto step
+  expect <id> --assert '<json>'               Append a top-level assertion
+
+Triage & repair (used BY Claude — deterministic validate+version, no API):
+  context <id> [--dry-run]                     Write a failure-context bundle to read
+  heal    <id> --step <s> --action '<json>' [--add-wait '<json>'] [--cause c] [--confidence n] [--note "..."] [--dry-run]
+
+Options: --root <dir>  --profile <name>  --dry-run  --headed  --seed <n>  --no-color
+         -h/--help  --version
 `;
 
 async function main() {
@@ -70,7 +83,7 @@ async function main() {
   if (cmd === 'init') {
     const root = scaffold.init(projectRoot);
     log.ok(`Initialized ${path.relative(process.cwd(), root) || root}`);
-    log.info('Next: add a spec under specs/, then `trailblaze discover <id>`.');
+    log.info('Next: add a spec under specs/, then run discovery (the /trailblaze-discover skill).');
     return;
   }
 
@@ -86,17 +99,19 @@ async function main() {
       return cmdList(ctx);
     case 'replay':
       return cmdReplay(ctx, id, args.flags);
-    case 'discover':
-      return cmdDiscover(ctx, id, args.flags);
-    case 'analyze':
-      return cmdAnalyze(ctx, id, args.flags);
-    case 'heal':
-      return cmdHeal(ctx, id, args.flags);
     case 'codegen':
       return cmdCodegen(ctx, id, args.flags);
-    case 'report':
-      log.ok('Run history is regenerated after each run (reports/index.html).');
-      return;
+    case 'start':
+      return cmdStart(ctx, id, args.flags);
+    case 'record':
+      return cmdRecord(ctx, id, args.flags);
+    case 'expect':
+      return cmdExpect(ctx, id, args.flags);
+    case 'context':
+    case 'analyze':
+      return cmdContext(ctx, id, args.flags);
+    case 'heal':
+      return cmdHeal(ctx, id, args.flags);
     case 'board':
       fsu.writeText(path.join(ctx.dir('board'), 'index.html'), board.renderBoardShell());
       log.ok('Regenerated board/index.html');
@@ -134,64 +149,88 @@ async function cmdReplay(ctx, id, flags) {
     profile: flags.profile,
     dryRun: !!flags['dry-run'],
     headless: !flags.headed,
-    seed: flags.seed != null && flags.seed !== true ? Number(flags.seed) : undefined,
+    seed: numFlag(flags.seed),
   });
   finishRun(ctx, result);
 }
 
-async function cmdDiscover(ctx, id, flags) {
-  requireId(id, 'discover');
-  const discover = require('./runner/discover');
-  const { result } = await discover.discover(ctx, id, {
+function cmdCodegen(ctx, id, flags) {
+  requireId(id, 'codegen');
+  require('./runner/authoring').writePlaywright(ctx, id);
+}
+
+function cmdStart(ctx, id, flags) {
+  requireId(id, 'start');
+  require('./runner/authoring').startInstruction(ctx, id, { profile: flags.profile, force: !!flags.force });
+}
+
+function cmdRecord(ctx, id, flags) {
+  requireId(id, 'record');
+  const authoring = require('./runner/authoring');
+  let action = json(flags.action, 'action');
+  if (!action && flags.goto && flags.goto !== true) action = { goto: flags.goto };
+  if (!action) {
+    log.error("record requires --action '<json>' (e.g. '{\"click\":{\"testId\":\"save\"}}') or --goto <path>");
+    process.exit(1);
+  }
+  authoring.recordStep(ctx, id, {
+    stepId: typeof flags['step-id'] === 'string' ? flags['step-id'] : undefined,
+    action,
+    screenshot: typeof flags.screenshot === 'string' ? flags.screenshot : flags.screenshot ? 'after' : undefined,
+    capture: json(flags.capture, 'capture'),
+    optional: !!flags.optional,
+  });
+}
+
+function cmdExpect(ctx, id, flags) {
+  requireId(id, 'expect');
+  const assertion = json(flags.assert, 'assert');
+  if (!assertion) {
+    log.error("expect requires --assert '<json>' (e.g. '{\"visible\":{\"text\":\"Welcome\"}}')");
+    process.exit(1);
+  }
+  require('./runner/authoring').recordExpect(ctx, id, assertion);
+}
+
+async function cmdContext(ctx, id, flags) {
+  requireId(id, 'context');
+  await require('./runner/analyze').failureContext(ctx, id, {
     profile: flags.profile,
+    dryRun: !!flags['dry-run'],
     headless: !flags.headed,
-    reusable: !!flags.reusable,
-    seed: flags.seed != null && flags.seed !== true ? Number(flags.seed) : undefined,
   });
-  finishRun(ctx, result);
-}
-
-async function cmdAnalyze(ctx, id, flags) {
-  requireId(id, 'analyze');
-  const analyze = require('./runner/analyze');
-  await analyze.analyze(ctx, id, { profile: flags.profile, headless: !flags.headed });
 }
 
 async function cmdHeal(ctx, id, flags) {
   requireId(id, 'heal');
   const heal = require('./runner/heal');
-  const replay = require('./runner/replay');
-  const result = await replay.runTest(ctx, id, { profile: flags.profile, headless: !flags.headed });
-  if (result.status === 'passed') {
-    result.healing = { attempted: false };
-    finishRun(ctx, result);
-    log.ok(`${id} passed — no healing needed.`);
-    return;
-  }
-  const outcome = await heal.heal(ctx, id, { result, profile: flags.profile, headless: !flags.headed });
-  result.healing = Object.assign({ attempted: true }, outcome);
-  if (outcome.healed) {
-    // re-run on the healed version to show green
-    const verified = await replay.runTest(ctx, id, { profile: flags.profile, headless: !flags.headed });
-    verified.healing = Object.assign({ attempted: true }, outcome);
-    finishRun(ctx, verified);
-  } else {
-    finishRun(ctx, result);
-  }
-}
-
-function cmdCodegen(ctx, id, flags) {
-  requireId(id, 'codegen');
-  const specMod = require('./core/spec');
-  const discover = require('./runner/discover');
-  const instr = specMod.loadInstructions(ctx, id);
-  if (!instr) {
-    log.error(`no instructions for "${id}". Run discovery first.`);
+  const action = json(flags.action, 'action');
+  if (!flags.step || flags.step === true || !action) {
+    log.error("heal requires --step <stepId> and a repaired --action '<json>' (UI-only).");
     process.exit(1);
   }
-  // rebuild from the raw instruction doc
-  const doc = fsu.readYAML(instr._source);
-  discover.writePlaywright(ctx, doc, id);
+  const outcome = await heal.heal(
+    ctx,
+    id,
+    {
+      stepId: flags.step,
+      action,
+      addWaitBefore: json(flags['add-wait'], 'add-wait'),
+      cause: typeof flags.cause === 'string' ? flags.cause : undefined,
+      confidence: numFlag(flags.confidence),
+      note: typeof flags.note === 'string' ? flags.note : undefined,
+    },
+    { profile: flags.profile, dryRun: !!flags['dry-run'], headless: !flags.headed }
+  );
+  if (outcome.healed) {
+    const replay = require('./runner/replay');
+    const verified = await replay.runTest(ctx, id, { profile: flags.profile, dryRun: !!flags['dry-run'], headless: !flags.headed });
+    verified.healing = { attempted: true, healed: true, version: outcome.version, changes: outcome.changes };
+    finishRun(ctx, verified);
+  } else {
+    log.error(`not healed: ${outcome.reason}`);
+    process.exitCode = 1;
+  }
 }
 
 function finishRun(ctx, result) {
@@ -205,12 +244,19 @@ function finishRun(ctx, result) {
   if (result.status === 'failed') process.exitCode = 1;
 }
 
+function numFlag(v) {
+  return v != null && v !== true ? Number(v) : undefined;
+}
 function base(f) {
   return path.basename(f, '.yaml');
 }
 
-main().catch((e) => {
-  log.error(e.message);
-  if (process.env.TRAILBLAZE_LOG === 'debug') console.error(e.stack);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    log.error(e.message);
+    if (process.env.TRAILBLAZE_LOG === 'debug') console.error(e.stack);
+    process.exit(1);
+  });
+}
+
+module.exports = { main, parseArgs };

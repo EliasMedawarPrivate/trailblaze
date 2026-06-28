@@ -1,11 +1,15 @@
 # Lifecycle: discover → replay → analyze → heal
 
+The actor for discover/analyze/heal is **Claude Code** (browser + file tools). The
+plugin provides deterministic persistence, replay, validation, versioning, reporting.
+There is no external LLM API anywhere in the tool.
+
 ```
                  ┌─────────────┐
- spec (intent)   │  DISCOVER   │  AI drives a real browser, executes the test,
- specs/<id>.yaml │  (AI once)  │  records every successful action + selectors,
-                 └──────┬──────┘  captures screenshots/traces.
-                        │ emits
+ spec (intent)   │  DISCOVER   │  CLAUDE drives a real browser, decides each action,
+ specs/<id>.yaml │ (Claude,1×) │  records every successful one via `trailblaze record`.
+                 └──────┬──────┘
+                        │ emits (via the plugin)
                         ▼
         generated/instructions/<id>.yaml   (deterministic, LLM-free)
         generated/playwright/<id>.spec.ts  (CI-runnable)
@@ -21,25 +25,24 @@
                ▼                ▼
           report+board    ┌─────────────┐   ┌─────────────┐
                           │   ANALYZE   │   │  AUTO-HEAL  │
-                          │  (AI, RO)   │   │   (AI)      │
+                          │ (Claude,RO) │   │  (Claude)   │
                           └──────┬──────┘   └──────┬──────┘
-                       explains failure     repair → validate by replay
-                       (no changes)         → version + repoint (on success)
-                                            → keep old + flag review (on fail)
+              `trailblaze context`→ Claude   Claude decides UI fix →
+              reads bundle, explains         `trailblaze heal` applies,
+              (no changes)                   validates by replay, versions
+                                             (keeps old + flags review on fail)
 ```
 
-## Discover
+## Discover (Claude Code) — see `claude-discovery.md`
 
-1. Load config, profile, translations, variables.
-2. Launch Playwright with the selected persistent profile.
-3. Run any `requires:` (reusable) first.
-4. Use the LLM to understand the UI and choose elements for each natural-language
-   step; execute the action; on success, record the deterministic action with the
-   highest-stability selector (+ fallbacks) per `selector-priority.md`.
-5. Capture screenshots, traces, DOM as configured.
-6. Assert `expected:`; only a fully-passing discovery is recorded.
-7. Emit `generated/instructions/<id>.yaml` and `generated/playwright/<id>.spec.ts`.
-8. Write a report and update the board.
+1. Read the spec; `trailblaze start <id>` to init the instruction file.
+2. Launch the app and drive the browser with Claude's tools.
+3. For each natural-language step: observe the page, choose the highest-stability
+   selector per `selector-priority.md`, perform the action, and on success record it
+   with `trailblaze record <id> --action '<json>'`.
+4. Add structured assertions with `trailblaze expect`.
+5. `trailblaze codegen <id>` then `trailblaze replay <id>` to validate determinism.
+6. The plugin writes the report and updates the board.
 
 ## Replay (no AI)
 
@@ -51,18 +54,22 @@
 `--dry-run` simulates step execution (no browser) to validate wiring, reports, and
 the board without a live environment.
 
-## Analyze (AI, read-only)
+## Analyze (Claude Code, read-only)
 
-On a failed run, gather failure context (screenshot, DOM, trace, logs, URL, failed
-selector, expected action) and ask the LLM to explain the likely cause. Produces a
-human-readable explanation only — no file changes.
+1. `trailblaze context <id>` runs replay and writes a failure bundle to
+   `artifacts/failures/<id>.json` (screenshot, DOM, trace, logs, URL, failed
+   selector, attempted action).
+2. Claude reads the bundle and the DOM/screenshot and explains the likely cause.
+   No file changes.
 
-## Auto-Heal (AI)
+## Auto-Heal (Claude Code + plugin) — see `claude-healing.md`
 
-1. Gather the same failure context as Analyze.
-2. Ask the LLM to classify the cause and propose a UI-only repair (selectors/timing).
-3. Build a candidate healed instruction file — **never touching `expected:`**.
-4. Validate by replaying the candidate.
-5. On success: save `healed/<id>.v<N>.healed.yaml`, repoint replay to it, record the
-   diff + confidence + recommendation in the report.
-6. On failure: keep the old version, report failure, recommend human review.
+1. Get the failure bundle (Analyze).
+2. Claude classifies the cause and decides a **UI-only** repair (new selector / wait).
+   If it looks like a real application bug or business-logic change → do NOT heal;
+   recommend human review.
+3. `trailblaze heal <id> --step <s> --action '<json>'` builds a candidate (never
+   touching `expected:`), **validates by replaying it**, and on success saves
+   `healed/<id>.v<N>.healed.yaml` (replay auto-loads the latest healed version) with
+   the diff, cause, confidence, and note.
+4. On validation failure: the old version is kept; report failure; recommend review.
