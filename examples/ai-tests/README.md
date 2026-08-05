@@ -1,7 +1,7 @@
 # ai-tests
 
 This folder is managed by **Trailblaze**. It is the single source of truth for the
-project's AI-assisted Playwright tests.
+project's AI-assisted browser tests, including Flutter web apps.
 
 - `specs/` — natural-language / structured test specifications (intent)
 - `reusable/` — composable workflows referenced via `requires:`

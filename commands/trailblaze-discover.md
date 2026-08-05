@@ -1,12 +1,14 @@
 ---
-description: Discover a test — drive the browser once and record a deterministic Playwright test
+description: Discover a browser test — drive the app once and record a deterministic Playwright test
 argument-hint: "<spec-id> [--profile admin]"
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 ---
 
 Discover the test `$ARGUMENTS` by driving the browser yourself and recording each
-action deterministically. **You are the intelligence — do not call any external AI
-API.** Follow `skills/trailblaze/references/claude-discovery.md` exactly.
+action deterministically. This includes Flutter web apps: enable Flutter's
+Semantics/accessibility tree when needed and use accessible browser locators.
+**You are the intelligence — do not call any external AI API.** Follow
+`skills/trailblaze/references/discovery.md` exactly.
 
 CLI base: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js"`
 

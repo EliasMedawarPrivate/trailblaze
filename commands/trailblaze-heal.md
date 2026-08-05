@@ -5,7 +5,7 @@ allowed-tools: Bash, Read, Edit
 ---
 
 Heal the failed test `$ARGUMENTS`. **You decide the repair — no external AI API.**
-Follow `skills/trailblaze/references/claude-healing.md`.
+Follow `skills/trailblaze/references/healing.md`.
 
 CLI base: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js"`
 

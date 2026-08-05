@@ -95,3 +95,22 @@ capture:
 | `expect url` | `await expect(page).toHaveURL(...)` |
 
 `locator(sel)` is built from the selector descriptor following the priority order.
+
+## Flutter web notes
+
+Trailblaze still emits and replays Playwright tests for Flutter web. Flutter's
+canvas widgets become addressable through the browser only when their Semantics
+tree is exposed. Use these selector forms when recording Flutter web actions:
+
+```yaml
+click: { semanticsLabel: "Sign in" }
+fill: { semanticsLabel: "Email", value: "{{static.loginEmail}}" }
+click: { role: button, name: "Continue" }
+```
+
+`semanticsLabel` maps to Playwright's accessible-label locator. `role` + `name`
+maps to the browser accessibility role exposed by Flutter. A Flutter `Key` is not
+automatically a browser `data-testid`; use `testId` only if the web app explicitly
+renders one. If the semantics tree is absent, enable Flutter web accessibility in
+the running page before recording and ask the app owner to add a `Semantics` label
+for controls that remain unnamed.

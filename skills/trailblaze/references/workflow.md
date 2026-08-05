@@ -1,13 +1,13 @@
 # Lifecycle: discover → replay → analyze → heal
 
-The actor for discover/analyze/heal is **Claude Code** (browser + file tools). The
+The actor for discover/analyze/heal is **Codex or Claude Code** (browser + file tools). The
 plugin provides deterministic persistence, replay, validation, versioning, reporting.
 There is no external LLM API anywhere in the tool.
 
 ```
                  ┌─────────────┐
- spec (intent)   │  DISCOVER   │  CLAUDE drives a real browser, decides each action,
- specs/<id>.yaml │ (Claude,1×) │  records every successful one via `trailblaze record`.
+ spec (intent)   │  DISCOVER   │  Codex/Claude drives a real browser, decides each action,
+ specs/<id>.yaml │ (agent,1×)  │  records every successful one via `trailblaze record`.
                  └──────┬──────┘
                         │ emits (via the plugin)
                         ▼
@@ -25,23 +25,26 @@ There is no external LLM API anywhere in the tool.
                ▼                ▼
           report+board    ┌─────────────┐   ┌─────────────┐
                           │   ANALYZE   │   │  AUTO-HEAL  │
-                          │ (Claude,RO) │   │  (Claude)   │
+                          │ (agent,RO)  │   │  (agent)    │
                           └──────┬──────┘   └──────┬──────┘
-              `trailblaze context`→ Claude   Claude decides UI fix →
+              `trailblaze context`→ agent    agent decides UI fix →
               reads bundle, explains         `trailblaze heal` applies,
               (no changes)                   validates by replay, versions
                                              (keeps old + flags review on fail)
 ```
 
-## Discover (Claude Code) — see `claude-discovery.md`
+## Discover (Codex or Claude Code) — see `discovery.md`
 
 1. Read the spec; `trailblaze start <id>` to init the instruction file.
-2. Launch the app and drive the browser with Claude's tools.
+2. Launch the app and drive the browser with the active agent's tools. Flutter web apps use
+   the same Playwright path; expose/enable the Flutter Semantics tree first when
+   the accessibility DOM is empty.
 3. For each natural-language step: observe the page, choose the highest-stability
    selector per `selector-priority.md`, perform the action, and on success record it
    with `trailblaze record <id> --action '<json>'`.
 4. Add structured assertions with `trailblaze expect`.
 5. `trailblaze codegen <id>` then `trailblaze replay <id>` to validate determinism.
+   For Flutter web, the generated artifact is still a Playwright `*.spec.ts` file.
 6. The plugin writes the report and updates the board.
 
 ## Replay (no AI)
@@ -54,18 +57,18 @@ There is no external LLM API anywhere in the tool.
 `--dry-run` simulates step execution (no browser) to validate wiring, reports, and
 the board without a live environment.
 
-## Analyze (Claude Code, read-only)
+## Analyze (Codex or Claude Code, read-only)
 
 1. `trailblaze context <id>` runs replay and writes a failure bundle to
    `artifacts/failures/<id>.json` (screenshot, DOM, trace, logs, URL, failed
    selector, attempted action).
-2. Claude reads the bundle and the DOM/screenshot and explains the likely cause.
+2. The active agent reads the bundle and the DOM/screenshot and explains the likely cause.
    No file changes.
 
-## Auto-Heal (Claude Code + plugin) — see `claude-healing.md`
+## Auto-Heal (Codex or Claude Code + plugin) — see `healing.md`
 
 1. Get the failure bundle (Analyze).
-2. Claude classifies the cause and decides a **UI-only** repair (new selector / wait).
+2. The active agent classifies the cause and decides a **UI-only** repair (new selector / wait).
    If it looks like a real application bug or business-logic change → do NOT heal;
    recommend human review.
 3. `trailblaze heal <id> --step <s> --action '<json>'` builds a candidate (never
