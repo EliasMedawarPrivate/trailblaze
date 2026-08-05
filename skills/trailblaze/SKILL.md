@@ -2,44 +2,45 @@
 name: trailblaze
 description: >-
   Author, run, replay, triage, and auto-heal browser end-to-end tests under an
-  `/ai-tests` folder. Describe a test in natural language; YOU (Claude Code) drive
-  the browser once to discover the flow, recording it as a deterministic instruction
-  file + a runnable Playwright test that then replays forever with NO LLM. Use this
-  when the user wants to create, discover, record, replay, debug, heal, or report on
-  Playwright E2E tests. The intelligence is Claude Code itself — there is no external
-  AI API; replay is pure Playwright.
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep
+  `/ai-tests` folder. Describe a test in natural language; the active agent (Codex
+  or Claude Code) drives the browser once to discover the flow, recording it as a
+  deterministic instruction file + a runnable Playwright test that then replays
+  forever with NO LLM. This also
+  supports Flutter web apps because Flutter web exposes its Semantics tree through
+  the browser accessibility DOM. Use this when the user wants to create, discover,
+  record, replay, debug, heal, or report on browser E2E tests, including Flutter web.
+  Native Android/iOS Flutter integration tests are outside this browser skill.
 ---
 
-# Trailblaze — AI Playwright Testing & Recording System
+# Trailblaze — AI Browser Testing & Recording System
 
-Trailblaze is the **source of truth** for how Claude-managed Playwright tests are
+Trailblaze is the **source of truth** for how agent-managed browser tests are
 specified, stored, executed, healed, and reported. The companion **plugin** (the
-`trailblaze` CLI, run as `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js"`) provides the
-deterministic mechanics; **this Skill tells Claude Code how to do the agentic parts**
-(discovery, triage, healing) using its own tools.
+`trailblaze` CLI) provides the deterministic mechanics; **this Skill tells the active
+agent how to perform discovery, triage, and healing** using its own tools.
 
 > Core principle: **the agent helps create tests, not run them.** Discovery, failure
-> analysis, and auto-healing are performed by **Claude Code** — using its browser and
+> analysis, and auto-healing are performed by **Codex or Claude Code** — using its browser and
 > file tools — not by any LLM API embedded in the plugin. Every successful discovery
 > reduces future agent involvement: once recorded, a test is fully deterministic and
-> replays in local dev and CI with **no LLM at all**.
+> replays in local dev and CI with **no LLM at all**. Flutter web follows the same
+> browser path; it is not switched to a native-device test runner.
 
 ## Who provides the intelligence
 
 | Job | Who does it |
 |---|---|
-| Understand the UI, choose elements, decide the next action (discovery) | **Claude Code** (browser tools + reasoning) |
+| Understand the UI, choose elements, decide the next action (discovery) | **Codex or Claude Code** (browser tools + reasoning) |
 | Persist a recorded step / assertion to the deterministic file | `trailblaze start \| record \| expect` (plugin) |
 | Run the test deterministically | `trailblaze replay` (plugin, **no AI**) |
-| Explain a failure, decide a repair | **Claude Code** (reads the failure bundle) |
+| Explain a failure, decide a repair | **Codex or Claude Code** (reads the failure bundle) |
 | Apply + validate + version a repair | `trailblaze heal` (plugin, **no AI**) |
 
 The plugin never calls an external model. When this Skill says "discover" or "heal",
-**Claude Code is the actor**, and it persists every decision through the CLI so the
+**the active agent is the actor**, and it persists every decision through the CLI so the
 result is a transparent, deterministic file. See:
-- `references/claude-discovery.md` — exact discovery procedure for Claude
-- `references/claude-healing.md` — exact triage & healing procedure for Claude
+- `references/discovery.md` — exact discovery procedure for Codex and Claude Code
+- `references/healing.md` — exact triage & healing procedure for Codex and Claude Code
 
 ---
 
@@ -66,7 +67,7 @@ inspecting this directory alone.
   generated/
     instructions/               # deterministic replay instructions (AI output, replay input)
       create_customer.yaml
-    playwright/                 # runnable *.spec.ts (CI-ready, no LLM)
+    playwright/                 # runnable *.spec.ts (CI-ready, no LLM; Flutter web too)
       create_customer.spec.ts
   healed/                        # versioned auto-healed instructions (foo.v2.healed.yaml)
   data/
@@ -86,7 +87,7 @@ inspecting this directory alone.
 See `references/` for full schemas:
 - `references/spec-format.md` — spec + deterministic instruction YAML schema
 - `references/actions.md` — supported actions and selector keys
-- `references/selector-priority.md` — the 8-level selector priority
+- `references/selector-priority.md` — the 9-level selector priority
 - `references/workflow.md` — discover → replay → analyze → heal lifecycle
 
 ---
@@ -173,18 +174,20 @@ Full grammar: `references/spec-format.md` and `references/actions.md`.
 
 Always prefer the most stable selector available. Priority (highest first):
 
-1. `data-testid` (`testId`)
-2. Explicit selector (`selector`)
-3. Translation key (`translationKey` → resolved text via role/label)
-4. Accessible `role` (+ `name`)
-5. `label`
-6. `placeholder`
-7. `text`
-8. `css`
+1. `data-testid` (`testId`) when the app actually emits it
+2. Flutter `Semantics` label (`semanticsLabel`)
+3. Explicit selector (`selector`)
+4. Translation key (`translationKey` → resolved text via role/label)
+5. Accessible `role` (+ `name`)
+6. `label`
+7. `placeholder`
+8. `text`
+9. `css`
 
 A step may list several keys; replay uses the highest-priority one and falls back
 down the list if needed. Tests should **not** depend on visible text — prefer
-`testId` or `translationKey`. Details: `references/selector-priority.md`.
+`testId`, `semanticsLabel`, or `translationKey`. Details:
+`references/selector-priority.md`.
 
 ---
 
@@ -220,6 +223,28 @@ translationFiles:
 At runtime `translationKey: common.save` resolves to `Save` (en) or `Speichern`
 (de) depending on `locale`. This keeps tests locale-independent.
 
+## Flutter web browser testing
+
+Flutter web renders most of its UI on a canvas. Playwright can still test it through
+Flutter's accessibility/semantics DOM, but the semantics layer may be disabled until
+the page's `Enable accessibility` control is activated. During discovery:
+
+1. Navigate to the configured `baseURL` in the browser.
+2. Inspect the accessibility tree before choosing a selector. If Flutter exposes the
+   `Enable accessibility` control, activate it once and then inspect the tree again.
+3. Prefer `semanticsLabel`, accessible `role` + `name`, and stable visible text. Use
+   `testId` only when the application explicitly exposes a web test id.
+4. Ask the Flutter developer to add a `Semantics(label: ...)` wrapper or an explicit
+   semantic role when an important control has no stable accessible name.
+5. Record the successful browser action with the normal `trailblaze record` command;
+   the generated artifact remains `generated/playwright/<id>.spec.ts`.
+
+Flutter web semantics can also be enabled in the application with
+`SemanticsBinding.instance.ensureSemantics()` when the app has a controlled test
+entry point. Keep that app change separate from the recorded test. Do not use
+Flutter widget finders, `flutter_driver`, or a mobile emulator for this browser
+workflow.
+
 ---
 
 ## Browser profiles
@@ -235,13 +260,13 @@ A test selects one via `profile:`; multi-user specs may drive several.
 
 | Mode | Actor | Purpose |
 |---|---|---|
-| **Discover** | Claude Code | Claude drives a real browser, decides each action, and records every successful one via `trailblaze record`, emitting deterministic instructions + a Playwright test. |
+| **Discover** | Codex or Claude Code | The active agent drives a real browser, decides each action, and records every successful one via `trailblaze record`, emitting deterministic instructions + a Playwright test. |
 | **Replay** | plugin (no AI) | Executes deterministic instructions with plain Playwright. The normal path. |
-| **Analyze** | Claude Code | `trailblaze context <id>` writes a failure bundle; Claude reads it and explains the cause. No changes. |
-| **Auto-Heal** | Claude Code + plugin | Claude decides a UI-only repair; `trailblaze heal` applies it, validates by replay, and versions it on success. |
+| **Analyze** | Codex or Claude Code | `trailblaze context <id>` writes a failure bundle; the active agent reads it and explains the cause. No changes. |
+| **Auto-Heal** | Codex or Claude Code + plugin | The active agent decides a UI-only repair; `trailblaze heal` applies it, validates by replay, and versions it on success. |
 
 Lifecycle details: `references/workflow.md`. Step-by-step agent procedures:
-`references/claude-discovery.md`, `references/claude-healing.md`.
+`references/discovery.md`, `references/healing.md`.
 
 ---
 
@@ -249,7 +274,7 @@ Lifecycle details: `references/workflow.md`. Step-by-step agent procedures:
 
 When replay fails, `trailblaze context <id>` collects: screenshot, DOM snapshot,
 trace, logs, current URL, failed selector, and attempted action into a bundle.
-**Claude Code reads that bundle** and classifies the cause (selector change, renamed
+**The active agent reads that bundle** and classifies the cause (selector change, renamed
 button, moved element, timing, loading, layout, UI redesign, business-logic change,
 or a real application bug) — no external model is called.
 
@@ -290,7 +315,7 @@ latest report link, auto-healed tests, unstable tests, and tests requiring revie
 
 ## Best practices
 
-- Prefer `testId`/`translationKey`; avoid asserting on raw visible text.
+- Prefer `testId`/`semanticsLabel`/`translationKey`; avoid asserting on raw visible text.
 - Keep specs small and compose with `requires:` — no duplication.
 - Treat `generated/` and `healed/` as code: review diffs, commit them.
 - Re-run discovery only when intent changes; otherwise replay/heal.
@@ -299,8 +324,10 @@ latest report link, auto-healed tests, unstable tests, and tests requiring revie
 
 ## CLI commands (run via the plugin)
 
-Invoke as `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js" <command>` (or `trailblaze <command>`
-if installed globally). All commands operate on the nearest `/ai-tests` folder.
+Invoke as `trailblaze <command>` if installed, or as `node /path/to/trailblaze/src/cli.js
+<command>`. When running from this repository, use `node src/cli.js <command>`. All
+commands operate on the nearest `/ai-tests` folder; use `--root <project>` when the
+target project is elsewhere.
 
 Deterministic (no agent needed):
 - `init` — scaffold `/ai-tests`
@@ -308,14 +335,15 @@ Deterministic (no agent needed):
 - `codegen <id>` — (re)generate the Playwright `*.spec.ts`
 - `list`, `board`
 
-Authoring — used **by Claude during discovery** (Claude supplies the decisions):
+Authoring — used **by Codex or Claude Code during discovery** (the active agent supplies the decisions):
 - `start <id> [--profile p] [--force]` — initialize an empty instruction file from the spec
 - `record <id> --action '<json>' [--step-id s] [--screenshot after] [--capture '<json>']`
 - `record <id> --goto <path> [--step-id s]` — convenience for a goto step
 - `expect <id> --assert '<json>'` — append a top-level assertion
 
-Triage & repair — used **by Claude** (deterministic validate+version, no AI):
-- `context <id> [--dry-run]` — write a failure-context bundle for Claude to read
+Triage & repair — used **by Codex or Claude Code** (deterministic validate+version, no AI):
+- `context <id> [--dry-run]` — write a failure-context bundle for the active agent to read
 - `heal <id> --step <s> --action '<json>' [--add-wait '<json>'] [--cause c] [--confidence n] [--note "…"]`
 
-These are surfaced as Claude Code slash commands under `commands/`.
+Claude Code can use the bundled slash commands under `commands/`; Codex should run the
+same CLI commands directly through its shell tool.

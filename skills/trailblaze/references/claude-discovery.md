@@ -1,3 +1,12 @@
+# Legacy discovery reference
+
+Use [`discovery.md`](discovery.md), the shared procedure for Codex and Claude Code.
+
+<!--
+The original Claude-specific procedure remains below for backwards-compatible
+links. New skill workflows must use discovery.md.
+-->
+
 # Discovery procedure for Claude Code
 
 This is the step-by-step you (Claude Code) follow to discover a test. You ARE the
@@ -15,6 +24,9 @@ Run the CLI as: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js" <command> [--root <proj
   the user gave only a natural-language description, first write that spec following
   `spec-format.md`.
 - The app under test is reachable at the configured `baseURL`.
+- For a Flutter web app, the browser's Flutter Semantics/accessibility tree is
+  available. If it is not, activate the page's `Enable accessibility` control
+  before recording actions.
 - Any `requires:` dependencies have already been discovered (they need their own
   `generated/instructions/*.yaml` to be replayable inside this test). Discover them
   first if missing.
@@ -27,14 +39,17 @@ trailblaze start <id>            # copies id/name/profile/requires/data from the
 
 ## 2. Drive the browser and record each step
 
-Use your browser tools (Claude-in-Chrome MCP, or launch the app) to perform the
-spec's steps one at a time. For each natural-language step:
+Use your browser tools (Claude-in-Chrome MCP, in-app browser, or launch the app) to
+perform the spec's steps one at a time. For a Flutter web target, inspect the
+accessibility tree after enabling Flutter semantics when necessary. For each
+natural-language step:
 
 1. **Observe** the current page (read the accessibility tree / DOM).
 2. **Choose a selector** using the priority in `selector-priority.md`: prefer
-   `testId`, then `selector`, then `translationKey`, then `role`+`name`, … Avoid raw
-   visible `text`/`css` unless nothing better exists. Where helpful, include one or
-   two fallbacks in the same selector object to make future healing cheaper.
+   `testId` when emitted, then Flutter `semanticsLabel`, then `selector`,
+   `translationKey`, then `role`+`name`, … Avoid raw visible `text`/`css` unless
+   nothing better exists. Where helpful, include one or two fallbacks in the same
+   selector object to make future healing cheaper.
 3. **Perform** the action in the browser to confirm it works.
 4. **Record** it deterministically:
 
@@ -85,6 +100,7 @@ Tell the user what was created: `generated/instructions/<id>.yaml`, the generate
 ## Tips
 
 - You can validate wiring without a live browser using `trailblaze replay <id> --dry-run`.
-- If a step has no stable selector, ask the developer to add a `data-testid`; record a
-  `role`/`label` fallback in the meantime.
+- If a web step has no stable selector, ask the developer to add a `data-testid` (or,
+  for Flutter, a `Semantics(label: ...)` wrapper); record a `role`/`label` fallback
+  in the meantime.
 - Prefer `waitFor` over `waitForTimeout`.

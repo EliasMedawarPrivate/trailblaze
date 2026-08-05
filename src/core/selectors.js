@@ -5,7 +5,17 @@
 //   { kind, value, name?, fallbacks: [ {kind, value, name?}, ... ] }
 // `kind` is the highest-priority key present; fallbacks are the rest in order.
 
-const PRIORITY = ['testId', 'selector', 'translationKey', 'role', 'label', 'placeholder', 'text', 'css'];
+const PRIORITY = [
+  'testId',
+  'semanticsLabel',
+  'selector',
+  'translationKey',
+  'role',
+  'label',
+  'placeholder',
+  'text',
+  'css',
+];
 
 // translator: optional Translator; variables: optional VariableScope.
 // When a translationKey is present it is resolved to text and represented as a
@@ -38,6 +48,8 @@ function toDescriptor(kind, sel, { translator, variables }) {
       if (sel.role) return { kind: 'role', value: resolve(sel.role), name: text };
       return { kind: 'text', value: text };
     }
+    case 'semanticsLabel':
+      return { kind: 'semanticsLabel', value: resolve(sel.semanticsLabel) };
     case 'role':
       return { kind: 'role', value: resolve(sel.role), name: sel.name != null ? resolve(sel.name) : undefined };
     case 'label':
@@ -71,6 +83,7 @@ function toPlaywrightExpr(desc, pageVar = 'page') {
         ? `${pageVar}.getByRole(${q(desc.value)}, { name: ${q(desc.name)} })`
         : `${pageVar}.getByRole(${q(desc.value)})`;
     case 'label':
+    case 'semanticsLabel':
       return `${pageVar}.getByLabel(${q(desc.value)})`;
     case 'placeholder':
       return `${pageVar}.getByPlaceholder(${q(desc.value)})`;

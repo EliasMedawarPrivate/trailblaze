@@ -1,3 +1,12 @@
+# Legacy healing reference
+
+Use [`healing.md`](healing.md), the shared procedure for Codex and Claude Code.
+
+<!--
+The original Claude-specific procedure remains below for backwards-compatible
+links. New skill workflows must use healing.md.
+-->
+
 # Triage & healing procedure for Claude Code
 
 When `trailblaze replay <id>` fails, YOU (Claude Code) decide what happened and

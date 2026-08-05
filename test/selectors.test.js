@@ -31,6 +31,12 @@ test('selectors: translationKey resolves to localized role/name', () => {
   eq(d.name, 'Speichern');
 });
 
+test('selectors: Flutter web semantics labels map to accessible locators', () => {
+  const d = sel.describe({ semanticsLabel: 'Sign in', text: 'Sign in' }, {});
+  eq(d.kind, 'semanticsLabel');
+  eq(sel.toPlaywrightExpr(d), 'page.getByLabel("Sign in")');
+});
+
 test('selectors: playwright expressions for each kind', () => {
   eq(sel.toPlaywrightExpr({ kind: 'testId', value: 'save' }), 'page.getByTestId("save")');
   eq(sel.toPlaywrightExpr({ kind: 'role', value: 'button', name: 'Save' }), 'page.getByRole("button", { name: "Save" })');

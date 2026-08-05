@@ -68,6 +68,18 @@ Step fields:
 | `optional` | no | If `true`, failure does not fail the test |
 | `capture` | no | Map of `varName -> capture-source` (see `actions.md §capture`) |
 
+For Flutter web, selector objects may use `semanticsLabel`:
+
+```yaml
+steps:
+  - id: sign_in
+    action: { click: { semanticsLabel: "Sign in" } }
+```
+
+This remains a browser test and generates Playwright code. A Flutter `ValueKey` is
+not automatically exposed as a browser `data-testid`; use `testId` only when the
+web app deliberately emits one.
+
 ## 3. Healed instructions — `healed/<id>.v<N>.healed.yaml`
 
 Same schema as §2 plus a `healing` block describing the repair:
