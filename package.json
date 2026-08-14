@@ -1,9 +1,11 @@
 {
   "name": "trailblaze",
   "version": "0.1.0",
-  "description": "AI-assisted Playwright testing: describe tests in natural language, let AI blaze the trail once, then replay deterministically forever — no LLM in the normal path.",
+  "description": "AI-assisted browser testing on local Lightpanda Docker via Playwright CDP, with deterministic LLM-free replay.",
   "keywords": [
     "playwright",
+    "lightpanda",
+    "docker",
     "testing",
     "e2e",
     "ai",
@@ -26,6 +28,6 @@
     "trailblaze": "node src/cli.js"
   },
   "dependencies": {
-    "playwright": "^1.48.0"
+    "@playwright/test": "^1.48.0"
   }
 }

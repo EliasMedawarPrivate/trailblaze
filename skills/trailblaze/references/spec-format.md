@@ -40,7 +40,7 @@ data:
 meta:
   discoveredAt: "2026-06-28T15:07:00Z"
   discoveredBy: "claude-opus-4-8"
-  baseURL: "http://localhost:3000"
+  baseURL: "http://host.docker.internal:3000"
 steps:
   - id: open
     action: { goto: /customers }
@@ -48,7 +48,6 @@ steps:
     action: { click: { testId: new-customer, translationKey: customers.new } }
   - id: company
     action: { fill: { testId: company-name, value: "{{companyName}}" } }
-    screenshot: after                 # before | after | both | "<name>"
   - id: save
     action: { click: { testId: save, translationKey: common.save } }
     capture:                          # store values for later steps/tests
@@ -63,7 +62,6 @@ Step fields:
 |---|---|---|
 | `id` | yes | Stable step id (used in reports, diffs, `{{steps.<id>.*}}`) |
 | `action` | yes | Exactly one action object (see `actions.md`) |
-| `screenshot` | no | `before` \| `after` \| `both` \| a checkpoint name |
 | `timeout` | no | Override step timeout (ms) |
 | `optional` | no | If `true`, failure does not fail the test |
 | `capture` | no | Map of `varName -> capture-source` (see `actions.md §capture`) |
@@ -107,19 +105,20 @@ The healer MUST NOT change anything under `expected:` (business assertions).
 ## 4. Config — `config/ai-tests.config.yaml`
 
 ```yaml
-baseURL: "http://localhost:3000"
+baseURL: "http://host.docker.internal:3000"
+browser:
+  provider: lightpanda
+  cdpEndpoint: "ws://127.0.0.1:9222"  # override with LIGHTPANDA_CDP_ENDPOINT
 environment: local                    # local | ci | staging | ...
 locale: en
 defaultProfile: admin
 timeouts:
   action: 15000
   navigation: 30000
-ai:
-  model: claude-opus-4-8              # used only by discover/analyze/heal
-  maxTokens: 4096
 artifacts:
-  video: false                        # capture video (optional, heavier)
-  trace: true
+  screenshots: false                  # Lightpanda has no graphical renderer
+  video: false
+  trace: false
 dirs:                                 # override defaults if needed (paths are relative to /ai-tests)
   specs: specs
   reusable: reusable
@@ -138,7 +137,7 @@ dirs:                                 # override defaults if needed (paths are r
 profiles:
   admin:
     description: "Administrator account"
-    storageDir: artifacts/profiles/admin   # isolated cookies/storage/session
+    storageDir: artifacts/profiles/admin   # persisted storage-state.json
     viewport: { width: 1440, height: 900 }
     # optional seed credentials referenced by reusable/login.yaml via {{static.*}}
   userA:

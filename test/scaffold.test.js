@@ -24,7 +24,7 @@ test('scaffold: init creates the full /ai-tests tree and is idempotent', () => {
     'generated/instructions',
     'generated/playwright',
     'healed',
-    'artifacts/screenshots',
+    'artifacts/logs',
     'reports/runs',
   ];
   for (const rel of expected) ok(fsu.exists(path.join(root, rel)), `missing ${rel}`);
@@ -32,6 +32,9 @@ test('scaffold: init creates the full /ai-tests tree and is idempotent', () => {
   // config is discoverable + parses with defaults merged
   const ctx = configMod.load(configMod.findRoot(proj));
   eq(ctx.config.defaultProfile, 'admin');
+  eq(ctx.config.browser.provider, 'lightpanda');
+  eq(ctx.config.browser.cdpEndpoint, 'ws://127.0.0.1:9222');
+  eq(ctx.config.artifacts.screenshots, false);
   ok(ctx.profiles.admin && ctx.profiles.userA && ctx.profiles.userB);
 
   // idempotent: running again does not throw and preserves user edits

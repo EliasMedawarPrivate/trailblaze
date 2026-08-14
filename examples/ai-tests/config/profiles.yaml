@@ -1,3 +1,5 @@
+# Each profile is an isolated Lightpanda BrowserContext whose storage state is
+# persisted between runs.
 profiles:
   admin:
     description: "Administrator account"

@@ -9,7 +9,7 @@ data:
 meta:
   discoveredAt: "2026-06-28T15:11:00Z"
   discoveredBy: claude-code
-  baseURL: "http://localhost:3000"
+  baseURL: "http://host.docker.internal:3000"
 steps:
   - id: open
     action: { goto: /customers }
@@ -17,7 +17,6 @@ steps:
     action: { click: { testId: new-customer, translationKey: customers.new, role: button } }
   - id: company
     action: { fill: { testId: company-name, value: "{{companyName}}" } }
-    screenshot: after
   - id: save
     action: { click: { testId: save, translationKey: common.save, role: button } }
     capture:

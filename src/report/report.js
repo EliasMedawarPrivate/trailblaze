@@ -73,7 +73,6 @@ function renderRun(ctx, r) {
         ${r.failure.message ? `<div><strong>Error:</strong> ${T.esc(r.failure.message)}</div>` : ''}
         ${r.failure.url ? `<div><strong>URL:</strong> ${T.esc(r.failure.url)}</div>` : ''}
         ${r.failure.dom ? `<div><strong>DOM:</strong> <a href="${T.esc(r.failure.dom)}">snapshot</a></div>` : ''}
-        ${r.failure.screenshot ? `<div class="thumbs"><a href="${T.esc(r.failure.screenshot)}"><img src="${T.esc(r.failure.screenshot)}"/></a></div>` : ''}
       </div></div>`
     : '';
 
@@ -95,15 +94,14 @@ function renderRun(ctx, r) {
       <td>${T.esc(s.label || s.verb || '')}</td>
       <td>${T.badge(s.status)}</td>
       <td class="mono">${T.fmtMs(s.durationMs)}</td>
-      <td>${(s.screenshots || []).map((p) => `<a href="${T.esc(p)}"><img src="${T.esc(p)}" style="height:48px;border-radius:4px;border:1px solid var(--border)"/></a>`).join(' ')}</td>
       ${s.error ? `<td class="mono" style="color:var(--fail)">${T.esc(s.error)}</td>` : '<td></td>'}
     </tr>`
     )
     .join('');
 
   const stepsTable = `<div class="section"><h2>Steps</h2>
-    <table><thead><tr><th>Step</th><th>Action</th><th>Status</th><th>Time</th><th>Shots</th><th>Error</th></tr></thead>
-    <tbody>${stepsRows || '<tr><td colspan="6" class="muted">no steps</td></tr>'}</tbody></table></div>`;
+    <table><thead><tr><th>Step</th><th>Action</th><th>Status</th><th>Time</th><th>Error</th></tr></thead>
+    <tbody>${stepsRows || '<tr><td colspan="5" class="muted">no steps</td></tr>'}</tbody></table></div>`;
 
   const assertRows = (r.assertions || [])
     .map(
@@ -122,9 +120,7 @@ function renderRun(ctx, r) {
 
 function renderArtifacts(ctx, r) {
   const links = [];
-  if (r.artifacts.trace) links.push(`<a href="${T.esc(rel(ctx, r.artifacts.trace))}">Playwright trace</a>`);
   if (r.artifacts.logFile) links.push(`<a href="${T.esc(rel(ctx, r.artifacts.logFile))}">Console log</a>`);
-  if (r.artifacts.video) links.push(`<a href="${T.esc(rel(ctx, r.artifacts.video))}">Video</a>`);
   if (!links.length) return '';
   return `<div class="section"><h2>Artifacts</h2><div class="kvs">${links.map((l) => `<span class="chip">${l}</span>`).join('')}</div></div>`;
 }

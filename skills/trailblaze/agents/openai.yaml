@@ -1,7 +1,7 @@
 interface:
-  display_name: "Trailblaze Browser Testing"
-  short_description: "Record and replay browser tests"
-  default_prompt: "Use $trailblaze to discover and replay a browser test deterministically."
+  display_name: "Trailblaze Lightpanda Testing"
+  short_description: "Record and replay tests on local Lightpanda"
+  default_prompt: "Use $trailblaze to discover and replay an end-to-end test on my local Lightpanda Docker service."
 
 policy:
   allow_implicit_invocation: true

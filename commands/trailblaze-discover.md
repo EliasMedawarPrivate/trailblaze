@@ -1,10 +1,10 @@
 ---
-description: Discover a browser test — drive the app once and record a deterministic Playwright test
+description: Discover a test on local Lightpanda Docker and record deterministic Playwright CDP steps
 argument-hint: "<spec-id> [--profile admin]"
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 ---
 
-Discover the test `$ARGUMENTS` by driving the browser yourself and recording each
+Discover the test `$ARGUMENTS` by driving local Lightpanda Docker over CDP and recording each
 action deterministically. This includes Flutter web apps: enable Flutter's
 Semantics/accessibility tree when needed and use accessible browser locators.
 **You are the intelligence — do not call any external AI API.** Follow
@@ -16,9 +16,11 @@ CLI base: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js"`
    natural-language description first, per `references/spec-format.md`). Discover any
    missing `requires:` dependencies first.
 2. `trailblaze start <id>` to initialize the instruction file.
-3. Open the app and perform each step with your browser tools. For each successful
+3. Verify the local Lightpanda `/json/version` endpoint, connect with Playwright
+   `chromium.connectOverCDP`, and perform each step. Never launch or fall back to
+   Chrome. For each successful
    action, pick the most stable selector (`selector-priority.md`) and record it:
-   `trailblaze record <id> --action '<json>' --step-id <s> [--screenshot after]`.
+   `trailblaze record <id> --action '<json>' --step-id <s>`.
    Use runtime variables (`{{random.*}}`, `{{static.*}}`, `{{steps.*}}`) and
    translation keys instead of literals/visible text.
 4. Add assertions: `trailblaze expect <id> --assert '<json>'`.

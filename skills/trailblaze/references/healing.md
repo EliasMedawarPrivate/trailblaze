@@ -15,7 +15,8 @@ trailblaze context <id>
 ```
 
 Read the failure bundle under `artifacts/failures/`. It includes the failed step,
-action, selector, error, URL, and paths to screenshots, DOM, trace, and logs.
+action, selector, error, URL, and paths to DOM and logs. Lightpanda does not
+provide graphical screenshots or Playwright traces.
 
 ## 2. Classify the cause
 

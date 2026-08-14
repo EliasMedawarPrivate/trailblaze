@@ -23,7 +23,8 @@ Run the CLI as: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js" <command> [--root <proj
 - A spec describing intent exists at `specs/<id>.yaml` (or `reusable/<id>.yaml`). If
   the user gave only a natural-language description, first write that spec following
   `spec-format.md`.
-- The app under test is reachable at the configured `baseURL`.
+- Local Lightpanda Docker is reachable at the configured CDP endpoint, and the app
+  is reachable from that container at `baseURL`.
 - For a Flutter web app, the browser's Flutter Semantics/accessibility tree is
   available. If it is not, activate the page's `Enable accessibility` control
   before recording actions.
@@ -37,10 +38,11 @@ Run the CLI as: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js" <command> [--root <proj
 trailblaze start <id>            # copies id/name/profile/requires/data from the spec
 ```
 
-## 2. Drive the browser and record each step
+## 2. Drive local Lightpanda and record each step
 
-Use your browser tools (Claude-in-Chrome MCP, in-app browser, or launch the app) to
-perform the spec's steps one at a time. For a Flutter web target, inspect the
+Connect Playwright to local Lightpanda Docker with `chromium.connectOverCDP`; never
+launch or fall back to Chrome, use an in-app browser, or use Lightpanda Cloud. Perform
+the spec's steps one at a time. For a Flutter web target, inspect the
 accessibility tree after enabling Flutter semantics when necessary. For each
 natural-language step:
 
@@ -56,7 +58,7 @@ natural-language step:
 ```
 trailblaze record <id> --step-id open   --goto /customers
 trailblaze record <id> --step-id new    --action '{"click":{"testId":"new-customer","translationKey":"customers.new","role":"button"}}'
-trailblaze record <id> --step-id company --action '{"fill":{"testId":"company-name","value":"{{companyName}}"}}' --screenshot after
+trailblaze record <id> --step-id company --action '{"fill":{"testId":"company-name","value":"{{companyName}}"}}'
 trailblaze record <id> --step-id save   --action '{"click":{"testId":"save","translationKey":"common.save"}}' \
   --capture '{"customerId":{"fromAttribute":{"selector":"[data-customer-id]","name":"data-customer-id"}}}'
 ```
@@ -99,7 +101,8 @@ Tell the user what was created: `generated/instructions/<id>.yaml`, the generate
 
 ## Tips
 
-- You can validate wiring without a live browser using `trailblaze replay <id> --dry-run`.
+- You can validate wiring without a live Lightpanda connection using
+  `trailblaze replay <id> --dry-run`; this is not live validation.
 - If a web step has no stable selector, ask the developer to add a `data-testid` (or,
   for Flutter, a `Semantics(label: ...)` wrapper); record a `role`/`label` fallback
   in the meantime.

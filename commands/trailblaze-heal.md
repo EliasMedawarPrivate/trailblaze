@@ -10,7 +10,7 @@ Follow `skills/trailblaze/references/healing.md`.
 CLI base: `node "${CLAUDE_PLUGIN_ROOT}/src/cli.js"`
 
 1. `trailblaze context <id>` → read `ai-tests/artifacts/failures/<id>.json` plus the
-   DOM snapshot and screenshot.
+   DOM/AX snapshot and logs.
 2. Decide if this is **UI-only** (selector/rename/move/timing) — repairable — or a
    real bug / business-logic change — NOT repairable (recommend human review, stop).
 3. If repairable, find the replacement selector in the DOM and apply it:

@@ -1,13 +1,14 @@
 # 🔥 Trailblaze
 
 **AI browser testing & recording system.** Describe an end-to-end test in plain
-English. **Codex or Claude Code** drives the browser **once** to discover the flow and records it
+English. **Codex or Claude Code** drives local Lightpanda Docker **once** over CDP to discover the flow and records it
 as a deterministic, replayable Playwright test — which then replays forever **without any
-LLM**. The intelligence is the active agent and its browser + file tools; there is **no
-external AI API and no API key** in this tool. Replay is pure Playwright.
+LLM**. The intelligence is the active agent using local Lightpanda CDP + file tools; there is **no
+external AI API and no API key** in this tool. Replay is Playwright attached to
+Lightpanda over CDP; Chrome/Chromium is never launched.
 
 Flutter web apps are supported through the same browser path: Trailblaze records
-Playwright actions against Flutter's exposed Semantics/accessibility DOM. Native
+Playwright CDP actions against Flutter's exposed Semantics/accessibility DOM. Native
 Android/iOS Flutter widget tests are outside this plugin.
 
 [![CI](https://github.com/EliasMedawarPrivate/trailblaze/actions/workflows/ci.yml/badge.svg)](https://github.com/EliasMedawarPrivate/trailblaze/actions/workflows/ci.yml)
@@ -38,7 +39,7 @@ combines both:
 
 ```
  spec (intent)         DISCOVER (Codex/Claude, once)     REPLAY (no AI, always)
- specs/<id>.yaml   ─────▶  Codex/Claude drives the browser, ─────▶  plain Playwright over
+ specs/<id>.yaml   ─────▶  Codex/Claude drives Lightpanda, ─────▶  Playwright CDP over
  "Login, open CRM,         decides + records each step        generated/instructions/<id>.yaml
   create a customer…"      via `trailblaze record`            + a runnable *.spec.ts for CI
                                   │
@@ -52,8 +53,9 @@ combines both:
 ```
 
 **The active agent is the intelligence.** Discovery, analysis, and healing are performed by Codex or Claude Code
-using its own browser and file tools; it persists every decision through deterministic
-CLI commands. The plugin contains **no model client** — replay is pure Playwright.
+using local Lightpanda CDP and file tools; it persists every decision through deterministic
+CLI commands. The plugin contains **no model client** — replay is deterministic
+Playwright CDP against Lightpanda.
 
 Two components:
 
@@ -61,7 +63,7 @@ Two components:
   Codex or Claude Code how to discover and heal (`references/discovery.md`,
   `references/healing.md`), plus spec format, selector priority, action
   vocabulary, healing rules, and report/board formats.
-- **Plugin** (`src/`, a Node/Playwright CLI + Claude Code commands) — the deterministic
+- **Plugin** (`src/`, a Node/Playwright-CDP CLI + Claude Code commands) — the deterministic
   mechanics: parse specs, resolve dependencies/translations/variables, run three isolated
   browser profiles, persist recorded steps, replay, capture artifacts, validate + version
   healed repairs, and write HTML reports + a persistent board.
@@ -71,12 +73,13 @@ Two components:
 ```bash
 git clone https://github.com/EliasMedawarPrivate/trailblaze.git
 cd trailblaze
-npm install                 # installs playwright (the only dependency)
-npx playwright install chromium
+npm install                 # installs Playwright's CDP client/test runner
+# Start the existing local Lightpanda Docker container, then verify:
+curl --fail http://127.0.0.1:9222/json/version
 ```
 
 Requirements: **Node 18+** for the browser features (discover/replay/heal against a real
-browser). The deterministic core and the test suite are dependency-free and also run on
+Lightpanda Docker). No Chrome browser installation is needed. The deterministic core and the test suite are dependency-free and also run on
 Node 16. **No AI API key is needed** — the intelligence is the Codex or Claude Code agent.
 
 ### As a Claude Code plugin
@@ -93,6 +96,9 @@ tests, and the active agent does the discovery/healing for you.
 ```bash
 # 1. Scaffold the contract folder in your project
 trailblaze init
+
+# Configure baseURL as host.docker.internal when the app runs on the host.
+# Override the CDP endpoint with LIGHTPANDA_CDP_ENDPOINT if it is not :9222.
 
 # 2. Describe a test in ai-tests/specs/create_customer.yaml (see examples/), then ask
 #    Codex or Claude Code to discover it (the agent drives the browser and records each step):
@@ -137,7 +143,7 @@ ai-tests/
     playwright/     runnable *.spec.ts for CI
   healed/        versioned auto-healed instructions (<id>.vN.healed.yaml)
   data/          test-data.yaml · runtime-values.json
-  artifacts/     screenshots · traces · videos · logs · dom · profiles
+  artifacts/     logs · dom · profiles
   reports/       index.html · latest.html · runs/<timestamp>.html
   board/         index.html (reads board-data.json)
 ```
@@ -151,8 +157,8 @@ inspecting this directory alone. Full schemas live in
 - **Natural-language specs** → deterministic instructions → runnable Playwright code.
 - **Selector priority** for maximum stability: `testId` → `selector` → `translationKey`
   → `role` → `label` → `placeholder` → `text` → `css`, with automatic fallbacks.
-- **Three isolated browser profiles** (`admin`, `userA`, `userB`) with separate cookies,
-  storage, sessions, and auth — runnable simultaneously for multi-user flows.
+- **Three isolated Lightpanda contexts** (`admin`, `userA`, `userB`) with separate
+  persisted storage state, sessions, and auth.
 - **Reusable test cases** via `requires:` — dependencies run first, deduped, cycle-checked.
 - **Runtime variables**: `{{random.*}}`, `{{static.*}}`, `{{env.*}}`, and
   `{{steps.<id>.<field>}}` captured from earlier steps/tests (seedable for reproducibility).
@@ -167,8 +173,8 @@ inspecting this directory alone. Full schemas live in
 
 | Mode | Actor | What it does |
 |---|---|---|
-| `discover` | **Codex or Claude Code** | The active agent drives the browser and records a deterministic test via `start`/`record`/`expect`; then `codegen` + `replay` to validate |
-| `replay` | plugin (no AI) | Runs deterministic instructions with plain Playwright (the normal path) |
+| `discover` | **Codex or Claude Code** | The active agent drives local Lightpanda over CDP and records a deterministic test via `start`/`record`/`expect`; then `codegen` + `replay` to validate |
+| `replay` | plugin (no AI) | Runs deterministic instructions through Playwright CDP attached to local Lightpanda |
 | `analyze` | **Codex or Claude Code** | `context` writes a failure bundle; the active agent reads it and explains (read-only) |
 | `heal` | Codex or Claude Code + plugin | The active agent decides a UI-only fix; `heal` applies it, validates by replay, versions it |
 
@@ -179,13 +185,13 @@ a model).
 ## Development
 
 ```bash
-node test/run.js     # zero-dependency test suite (44 tests), runs on Node 16+
+node test/run.js     # zero-dependency test suite (47 tests), runs on Node 16+
 ```
 
 The deterministic core (`src/core`, `src/report`, `src/runner` authoring/replay/heal/codegen,
 dry-run) is fully unit- and integration-tested with no external dependencies. Live
-browser paths (`src/runner/profiles.js`, `src/runner/engine.js`'s Playwright engine)
-require Node 18+ and Playwright. **No AI API key anywhere** — discovery/analysis/healing
+Lightpanda paths (`src/runner/profiles.js`, `src/runner/engine.js`'s Playwright engine)
+require Node 18+, Playwright, and local Lightpanda Docker. **No AI API key anywhere** — discovery/analysis/healing
 are performed by Codex or Claude Code.
 
 ## Design principles

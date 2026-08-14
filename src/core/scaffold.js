@@ -16,9 +16,6 @@ function init(projectRoot) {
     'generated/playwright',
     'healed',
     'data',
-    'artifacts/screenshots',
-    'artifacts/traces',
-    'artifacts/videos',
     'artifacts/logs',
     'artifacts/dom',
     'artifacts/profiles',
@@ -51,21 +48,28 @@ function init(projectRoot) {
 }
 
 const CONFIG = `# Trailblaze configuration
-baseURL: "http://localhost:3000"
+# Lightpanda runs in Docker. Use host.docker.internal for an app on the host,
+# or a Docker network service name when the app is containerized too.
+baseURL: "http://host.docker.internal:3000"
 environment: local
 locale: en
 defaultProfile: admin
+browser:
+  provider: lightpanda
+  cdpEndpoint: "ws://127.0.0.1:9222"
 timeouts:
   action: 15000
   navigation: 30000
 artifacts:
+  screenshots: false
   video: false
-  trace: true
+  trace: false
 # No AI/model config: discovery & healing are performed by Codex or Claude Code,
 # not by an API call from this tool. Replay never uses AI.
 `;
 
-const PROFILES = `# Three isolated, persistent browser profiles.
+const PROFILES = `# Three isolated Lightpanda BrowserContexts. Storage state is saved
+# per profile between runs under artifacts/profiles/.
 profiles:
   admin:
     description: "Administrator account"
@@ -102,18 +106,19 @@ project's AI-assisted browser tests, including Flutter web apps.
 - \`specs/\` — natural-language / structured test specifications (intent)
 - \`reusable/\` — composable workflows referenced via \`requires:\`
 - \`generated/instructions/\` — deterministic replay instructions (LLM-free)
-- \`generated/playwright/\` — runnable \`*.spec.ts\` for CI
+- \`generated/playwright/\` — runnable \`*.spec.ts\` that connect to Lightpanda over CDP
 - \`healed/\` — versioned auto-healed instructions
 - \`reports/\` — per-run HTML reports + history (\`index.html\`, \`latest.html\`)
 - \`board/\` — persistent dashboard (open \`board/index.html\`)
-- \`artifacts/\` — screenshots, traces, videos, logs, DOM snapshots, profiles
+- \`artifacts/\` — logs, DOM snapshots, and per-profile storage state
 - \`data/\` — static test data + runtime values
 - \`config/\` — configuration, profiles, translations
 
-Discovery and healing are performed by **Codex or Claude Code** (their browser + file
-tools) — not by any AI API in the tool. The active agent persists each decision through
-deterministic commands.
-Replay never uses AI.
+Discovery and healing are performed by **Codex or Claude Code** through local
+Lightpanda CDP and file tools — not by any AI API in the tool. The active agent
+persists each decision through deterministic commands.
+Replay never uses AI and never launches Chrome. It connects to the local Lightpanda
+Docker service at \`browser.cdpEndpoint\` (or \`LIGHTPANDA_CDP_ENDPOINT\`).
 
 \`\`\`bash
 # Discovery (ask Codex or Claude Code): use the shared skill or slash command.
@@ -124,8 +129,8 @@ trailblaze expect <id> --assert '<json>'    # business assertions
 trailblaze codegen <id>                     # emit Playwright *.spec.ts
 
 # Deterministic (no agent):
-trailblaze replay <id>                      # run with plain Playwright
-trailblaze replay <id> --dry-run            # simulate (no browser) to validate wiring
+trailblaze replay <id>                      # Playwright CDP -> local Lightpanda
+trailblaze replay <id> --dry-run            # simulate (no Lightpanda) to validate wiring
 
 # Triage & repair (ask Codex or Claude Code): context, then heal
 trailblaze context <id>                     # write a failure bundle for the agent to read

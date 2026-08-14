@@ -7,7 +7,7 @@ data: {}
 meta:
   discoveredAt: "2026-06-28T15:10:00Z"
   discoveredBy: claude-code
-  baseURL: "http://localhost:3000"
+  baseURL: "http://host.docker.internal:3000"
 steps:
   - id: goto_login
     action: { goto: /login }
@@ -17,6 +17,5 @@ steps:
     action: { fill: { testId: password, value: "{{static.adminPassword}}" } }
   - id: submit
     action: { click: { testId: login-submit, translationKey: auth.signIn, role: button } }
-    screenshot: after
 expected:
   - visible: { testId: dashboard }

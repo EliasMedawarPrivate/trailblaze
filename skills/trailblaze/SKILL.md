@@ -1,18 +1,17 @@
 ---
 name: trailblaze
 description: >-
-  Author, run, replay, triage, and auto-heal browser end-to-end tests under an
-  `/ai-tests` folder. Describe a test in natural language; the active agent (Codex
-  or Claude Code) drives the browser once to discover the flow, recording it as a
-  deterministic instruction file + a runnable Playwright test that then replays
-  forever with NO LLM. This also
-  supports Flutter web apps because Flutter web exposes its Semantics tree through
-  the browser accessibility DOM. Use this when the user wants to create, discover,
-  record, replay, debug, heal, or report on browser E2E tests, including Flutter web.
-  Native Android/iOS Flutter integration tests are outside this browser skill.
+  Author, run, replay, triage, and auto-heal browser end-to-end tests against a
+  local Lightpanda Docker service under an `/ai-tests` folder. Describe a test in
+  natural language; the active agent (Codex or Claude Code) connects to Lightpanda
+  over CDP once to discover the flow, recording a deterministic instruction file
+  and runnable Playwright test that replay forever with NO LLM and without Chrome.
+  Use this when the user wants to create, discover, record, replay, debug, heal, or
+  report on Lightpanda-backed browser E2E tests, including Flutter web apps that
+  expose a Semantics/accessibility DOM. Native Android/iOS tests are outside this skill.
 ---
 
-# Trailblaze — AI Browser Testing & Recording System
+# Trailblaze — Local Lightpanda Testing & Recording
 
 Trailblaze is the **source of truth** for how agent-managed browser tests are
 specified, stored, executed, healed, and reported. The companion **plugin** (the
@@ -20,19 +19,21 @@ specified, stored, executed, healed, and reported. The companion **plugin** (the
 agent how to perform discovery, triage, and healing** using its own tools.
 
 > Core principle: **the agent helps create tests, not run them.** Discovery, failure
-> analysis, and auto-healing are performed by **Codex or Claude Code** — using its browser and
-> file tools — not by any LLM API embedded in the plugin. Every successful discovery
+> analysis, and auto-healing are performed by **Codex or Claude Code** through the
+> local Lightpanda CDP endpoint and file tools — not by any LLM API embedded in the plugin. Every successful discovery
 > reduces future agent involvement: once recorded, a test is fully deterministic and
 > replays in local dev and CI with **no LLM at all**. Flutter web follows the same
-> browser path; it is not switched to a native-device test runner.
+> CDP path; it is not switched to a native-device test runner. **Never launch or
+> fall back to Chrome/Chromium.** `chromium.connectOverCDP` is only Playwright's CDP
+> client API; it attaches to Lightpanda and does not start a Chromium binary.
 
 ## Who provides the intelligence
 
 | Job | Who does it |
 |---|---|
-| Understand the UI, choose elements, decide the next action (discovery) | **Codex or Claude Code** (browser tools + reasoning) |
+| Understand the UI, choose elements, decide the next action (discovery) | **Codex or Claude Code** (Lightpanda CDP + DOM/AX tree + reasoning) |
 | Persist a recorded step / assertion to the deterministic file | `trailblaze start \| record \| expect` (plugin) |
-| Run the test deterministically | `trailblaze replay` (plugin, **no AI**) |
+| Run the test deterministically | `trailblaze replay` (Playwright CDP client → local Lightpanda, **no AI**) |
 | Explain a failure, decide a repair | **Codex or Claude Code** (reads the failure bundle) |
 | Apply + validate + version a repair | `trailblaze heal` (plugin, **no AI**) |
 
@@ -55,7 +56,7 @@ inspecting this directory alone.
 /ai-tests/
   README.md                      # generated overview of this folder
   config/
-    ai-tests.config.yaml         # global config (baseURL, env, locale, AI model, dirs)
+    ai-tests.config.yaml         # baseURL, Lightpanda CDP endpoint, env, locale, dirs
     profiles.yaml                # the 3 browser profiles (admin/userA/userB)
     translations.yaml            # which i18n files to load + locale
   specs/                         # human-authored / NL-derived specs (intent)
@@ -74,7 +75,7 @@ inspecting this directory alone.
     test-data.yaml              # static + named test data
     runtime-values.json         # values produced during runs (transient)
   artifacts/
-    screenshots/ traces/ videos/ logs/ dom/   (+ profiles/ for browser state)
+    logs/ dom/ profiles/         # DOM/log evidence + per-profile storage state
   reports/
     index.html                  # history of all runs (data-driven)
     latest.html                 # most recent run (copy)
@@ -89,6 +90,38 @@ See `references/` for full schemas:
 - `references/actions.md` — supported actions and selector keys
 - `references/selector-priority.md` — the 9-level selector priority
 - `references/workflow.md` — discover → replay → analyze → heal lifecycle
+
+---
+
+## Local Lightpanda Docker contract
+
+Use the already-installed local Lightpanda container. Do not substitute an in-app
+browser, Chrome MCP, a Playwright-launched browser, or Lightpanda Cloud.
+
+1. Resolve the CDP endpoint from `LIGHTPANDA_CDP_ENDPOINT`, then
+   `browser.cdpEndpoint`, defaulting to `ws://127.0.0.1:9222`.
+2. Verify Docker is running and the endpoint responds before discovery/replay:
+
+   ```sh
+   curl --fail --silent http://127.0.0.1:9222/json/version
+   ```
+
+3. If unavailable, start the user's existing Lightpanda Docker container with its
+   CDP server bound to `0.0.0.0:9222` and port `9222` published to the host. If the
+   container name or command cannot be determined locally, ask the user; never fall
+   back to Chrome.
+4. When the app runs on the host, configure `baseURL` with
+   `http://host.docker.internal:<port>`. When it runs in Docker, attach Lightpanda to
+   the same Docker network and use the app service name. `localhost` inside
+   Lightpanda refers to the Lightpanda container itself.
+5. Connect with Playwright using
+   `chromium.connectOverCDP({ endpointURL: cdpEndpoint })`, create a new context,
+   then explicitly create a page. Never call `launch()` or
+   `launchPersistentContext()`.
+
+Lightpanda has no graphical renderer. Do not request screenshots, video, headed
+mode, PDFs, or Playwright graphical traces. Use the rendered DOM, accessibility
+tree, current URL, console/log output, and structured assertions as evidence.
 
 ---
 
@@ -161,7 +194,6 @@ steps:
   - id: save
     action:
       click: { testId: save, translationKey: common.save }
-    screenshot: after        # before | after | both | "<checkpoint-name>"
 expected:
   - visible: { text: "{{companyName}}" }
 ```
@@ -236,7 +268,7 @@ the page's `Enable accessibility` control is activated. During discovery:
    `testId` only when the application explicitly exposes a web test id.
 4. Ask the Flutter developer to add a `Semantics(label: ...)` wrapper or an explicit
    semantic role when an important control has no stable accessible name.
-5. Record the successful browser action with the normal `trailblaze record` command;
+5. Record the successful Lightpanda action with the normal `trailblaze record` command;
    the generated artifact remains `generated/playwright/<id>.spec.ts`.
 
 Flutter web semantics can also be enabled in the application with
@@ -249,10 +281,10 @@ workflow.
 
 ## Browser profiles
 
-Three isolated, persistent browser contexts — `admin`, `userA`, `userB` — each with
-separate cookies, local storage, sessions, authentication, and browser data
+Three isolated Lightpanda browser contexts — `admin`, `userA`, `userB` — each with
+separate cookies, local storage, sessions, and authentication state
 (`config/profiles.yaml`). They can run **simultaneously** for multi-user workflows.
-A test selects one via `profile:`; multi-user specs may drive several.
+A test selects one via `profile:`; storage state is saved per profile between runs.
 
 ---
 
@@ -260,8 +292,8 @@ A test selects one via `profile:`; multi-user specs may drive several.
 
 | Mode | Actor | Purpose |
 |---|---|---|
-| **Discover** | Codex or Claude Code | The active agent drives a real browser, decides each action, and records every successful one via `trailblaze record`, emitting deterministic instructions + a Playwright test. |
-| **Replay** | plugin (no AI) | Executes deterministic instructions with plain Playwright. The normal path. |
+| **Discover** | Codex or Claude Code | The active agent drives local Lightpanda through CDP, decides each action, and records every successful one via `trailblaze record`. |
+| **Replay** | plugin (no AI) | Executes deterministic instructions through Playwright's CDP client attached to local Lightpanda. |
 | **Analyze** | Codex or Claude Code | `trailblaze context <id>` writes a failure bundle; the active agent reads it and explains the cause. No changes. |
 | **Auto-Heal** | Codex or Claude Code + plugin | The active agent decides a UI-only repair; `trailblaze heal` applies it, validates by replay, and versions it on success. |
 
@@ -272,8 +304,8 @@ Lifecycle details: `references/workflow.md`. Step-by-step agent procedures:
 
 ## Auto-healing rules
 
-When replay fails, `trailblaze context <id>` collects: screenshot, DOM snapshot,
-trace, logs, current URL, failed selector, and attempted action into a bundle.
+When replay fails, `trailblaze context <id>` collects: DOM snapshot, logs, current
+URL, failed selector, and attempted action into a bundle.
 **The active agent reads that bundle** and classifies the cause (selector change, renamed
 button, moved element, timing, loading, layout, UI redesign, business-logic change,
 or a real application bug) — no external model is called.
@@ -299,10 +331,10 @@ Every repair creates a new file: `create_customer.yaml` →
 
 Every execution writes a standalone HTML report at
 `reports/runs/{timestamp}.html`, and updates `reports/latest.html` and
-`reports/index.html`. Each report includes: execution date, duration, browser
-profile, environment, passed/failed/skipped counts, per-step results, screenshots,
-traces, videos, logs, failed step, repaired step, healing attempts, confidence, and
-recommendation. All artifacts are linked from the report.
+`reports/index.html`. Each report includes: execution date, duration, Lightpanda
+profile, environment, passed/failed/skipped counts, per-step results, logs, DOM
+evidence, failed step, repaired step, healing attempts, confidence, and
+recommendation.
 
 ## Persistent board
 
@@ -319,7 +351,8 @@ latest report link, auto-healed tests, unstable tests, and tests requiring revie
 - Keep specs small and compose with `requires:` — no duplication.
 - Treat `generated/` and `healed/` as code: review diffs, commit them.
 - Re-run discovery only when intent changes; otherwise replay/heal.
-- Capture screenshots at named checkpoints for meaningful reports.
+- Use the DOM/AX tree during discovery and DOM/log evidence on failures; Lightpanda
+  does not provide real screenshots.
 - Keep business assertions in `expected:`; the healer will never touch them.
 
 ## CLI commands (run via the plugin)
@@ -331,13 +364,13 @@ target project is elsewhere.
 
 Deterministic (no agent needed):
 - `init` — scaffold `/ai-tests`
-- `replay <id> [--dry-run]` — run deterministic instructions (never uses AI)
+- `replay <id> [--dry-run]` — run deterministic instructions on local Lightpanda (never uses AI or Chrome)
 - `codegen <id>` — (re)generate the Playwright `*.spec.ts`
 - `list`, `board`
 
 Authoring — used **by Codex or Claude Code during discovery** (the active agent supplies the decisions):
 - `start <id> [--profile p] [--force]` — initialize an empty instruction file from the spec
-- `record <id> --action '<json>' [--step-id s] [--screenshot after] [--capture '<json>']`
+- `record <id> --action '<json>' [--step-id s] [--capture '<json>']`
 - `record <id> --goto <path> [--step-id s]` — convenience for a goto step
 - `expect <id> --assert '<json>'` — append a top-level assertion
 

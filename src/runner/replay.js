@@ -21,7 +21,7 @@ const engineMod = require('./engine');
 //   seed: number           -> RNG seed for {{random.*}} (default derived from runId)
 //   simulateFail: {label}  -> dry-run only: throw when a selector label matches
 //   captureValues: {}      -> dry-run only: values returned by capture()
-//   headless, trace, video -> real-run options
+//   trace, video          -> real-run options (unsupported by Lightpanda)
 async function runTest(ctx, id, opts = {}) {
   const clock = opts.clock || Date.now;
   const startedMs = clock();
@@ -68,13 +68,19 @@ async function runTest(ctx, id, opts = {}) {
       captureValues: opts.captureValues || {},
     });
   } else {
+    if (cfg.artifacts.screenshots) {
+      throw new Error('Lightpanda does not support real screenshots. Set artifacts.screenshots to false.');
+    }
     const profiles = require('./profiles');
     session = await profiles.launch(ctx, profileName, {
-      headless: opts.headless !== false,
       trace: cfg.artifacts.trace,
       video: cfg.artifacts.video,
     });
-    engine = engineMod.createPlaywrightEngine(session.page, { baseURL: cfg.baseURL, timeout: cfg.timeouts.action });
+    engine = engineMod.createPlaywrightEngine(session.page, {
+      baseURL: cfg.baseURL,
+      timeout: cfg.timeouts.action,
+      screenshots: false,
+    });
   }
 
   try {

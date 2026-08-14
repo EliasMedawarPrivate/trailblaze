@@ -28,7 +28,6 @@ action: { check:    { testId: terms } }
 action: { uncheck:  { testId: newsletter } }
 action: { select:   { testId: country, value: CH } }     # or { label: Switzerland }
 action: { hover:    { role: menuitem, name: Account } }
-action: { upload:   { testId: avatar, files: ["./fixtures/a.png"] } }
 action: { focus:    { selector: "#email" } }
 action: { scrollIntoView: { testId: footer } }
 ```
@@ -95,6 +94,10 @@ capture:
 | `expect url` | `await expect(page).toHaveURL(...)` |
 
 `locator(sel)` is built from the selector descriptor following the priority order.
+
+Lightpanda currently has no graphical renderer and does not support screenshots,
+video, PDF generation, or file upload. Do not record those operations and do not
+fall back to Chrome when a spec requests one; report the incompatibility.
 
 ## Flutter web notes
 

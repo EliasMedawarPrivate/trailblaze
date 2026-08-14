@@ -1,4 +1,4 @@
-# Browser discovery procedure for Codex and Claude Code
+# Lightpanda discovery procedure for Codex and Claude Code
 
 The active agent is the intelligence. It observes the UI, chooses selectors, and
 persists each decision through the deterministic CLI. The plugin never calls an AI
@@ -13,7 +13,11 @@ target project is not the current working directory.
 - An `/ai-tests` folder exists; run `trailblaze init` if needed.
 - A spec exists at `specs/<id>.yaml` or `reusable/<id>.yaml`. If the user supplied
   only a natural-language description, write the spec using `spec-format.md`.
-- The app is reachable at `baseURL`.
+- The local Lightpanda Docker CDP endpoint responds at
+  `browser.cdpEndpoint` (or `LIGHTPANDA_CDP_ENDPOINT`). Verify its HTTP
+  `/json/version` endpoint before starting. Do not use Chrome as a fallback.
+- The app is reachable from inside the Lightpanda container at `baseURL`. For an
+  app running on the host, use `host.docker.internal`, not `localhost`.
 - For Flutter web, expose the browser Semantics/accessibility tree. If necessary,
   activate the page's `Enable accessibility` control before recording actions.
 - Any `requires:` dependencies have already been discovered.
@@ -26,9 +30,12 @@ target project is not the current working directory.
    trailblaze start <id>
    ```
 
-2. Use the browser-control capability available in the current agent session. Read
-   the accessibility tree/DOM, perform each action, and confirm that it succeeds.
-   For Flutter web, inspect the Semantics tree after enabling it when necessary.
+2. Connect Playwright to local Lightpanda with
+   `chromium.connectOverCDP({ endpointURL })`, then explicitly create a context and
+   page. Read the accessibility tree/DOM, perform each action, and confirm that it
+   succeeds. Never call `launch`/`launchPersistentContext`, use an in-app/Chrome
+   browser tool, or switch to Lightpanda Cloud. For Flutter web, inspect the
+   Semantics tree after enabling it when necessary.
 
 3. Choose selectors in the priority from `selector-priority.md`: `testId` when the
    app emits it, Flutter `semanticsLabel`, explicit selectors, translation keys,
@@ -53,19 +60,19 @@ target project is not the current working directory.
    trailblaze expect <id> --assert '{"visible":{"text":"Welcome"}}'
    ```
 
-7. Generate and validate the deterministic browser test:
+7. Generate and validate the deterministic Lightpanda test:
 
    ```sh
    trailblaze codegen <id>
    trailblaze replay <id>
    ```
 
-   Use `trailblaze replay <id> --dry-run` when a live browser is unavailable. If a
-   live replay fails, repair the recorded action and replay again before reporting
-   discovery complete.
+   Use `trailblaze replay <id> --dry-run` only to validate wiring when the local
+   Lightpanda service is temporarily unavailable; it does not count as live test
+   validation. If live replay fails, repair the action and replay again.
 
 ## Handoff
 
 Report the instruction file, generated `generated/playwright/<id>.spec.ts`, latest
-report, board, and replay status. Future executions use `trailblaze replay`; no
-agent is needed for the normal deterministic path.
+report, board, Lightpanda endpoint, and replay status. Future executions use
+`trailblaze replay`; no agent or Chrome browser is needed.

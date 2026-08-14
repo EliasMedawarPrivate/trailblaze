@@ -22,8 +22,8 @@ trailblaze context <id>          # runs replay, writes artifacts/failures/<id>.j
 ```
 
 The bundle contains: `failedStep`, `verb`, `failedSelector`, `attemptedAction`,
-`error`, `url`, and paths to `screenshot`, `domSnapshot`, `trace`, and `log`. Read the
-`domSnapshot` and `screenshot` to see the actual page state.
+`error`, `url`, and paths to `domSnapshot` and `log`. Read the rendered DOM and
+accessibility state; Lightpanda does not provide graphical screenshots or traces.
 
 ## 2. Classify the cause
 

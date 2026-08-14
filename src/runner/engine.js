@@ -65,8 +65,8 @@ function maybeFail(verb, desc, failAt) {
 
 // ----------------------------------------------------------- playwright engine
 
-// page: a Playwright Page. opts.timeout: default action timeout.
-function createPlaywrightEngine(page, { baseURL = '', timeout = 15000 } = {}) {
+// page: a Playwright Page connected to Lightpanda over CDP.
+function createPlaywrightEngine(page, { baseURL = '', timeout = 15000, screenshots = false } = {}) {
   const locatorFor = (desc) => {
     switch (desc.kind) {
       case 'testId':
@@ -214,6 +214,7 @@ function createPlaywrightEngine(page, { baseURL = '', timeout = 15000 } = {}) {
       }
     },
     async screenshot(path) {
+      if (!screenshots) return null;
       await page.screenshot({ path, fullPage: false });
       return path;
     },

@@ -19,7 +19,10 @@ function genFor(id) {
 
 test('codegen: emits expected Playwright locator calls', () => {
   const code = genFor('login');
-  ok(code.includes(`import { test, expect, Page } from '@playwright/test';`));
+  ok(code.includes(`import { test, expect, chromium, Browser, BrowserContext, Page } from '@playwright/test';`));
+  ok(code.includes(`process.env.LIGHTPANDA_CDP_ENDPOINT || "ws://127.0.0.1:9222"`));
+  ok(code.includes('chromium.connectOverCDP({ endpointURL: LIGHTPANDA_CDP_ENDPOINT })'));
+  ok(code.includes('test("Login", async () => {'));
   ok(code.includes('page.goto(BASE_URL + "/login")'));
   ok(code.includes('page.getByTestId("email").fill("admin@example.com")'));
   ok(code.includes('page.getByTestId("dashboard")'));
@@ -38,7 +41,7 @@ test('codegen: output is syntactically valid JS (TS annotations stripped)', () =
     .split('\n')
     .filter((l) => !l.startsWith('import '))
     .join('\n')
-    .replace(/: Page/g, '');
+    .replace(/: (?:Page|Browser|BrowserContext)/g, '');
   // new Function compiles (parses) the body; throws SyntaxError if invalid.
   // test/expect are provided as params so references resolve at parse time.
   // eslint-disable-next-line no-new-func

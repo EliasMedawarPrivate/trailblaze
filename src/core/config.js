@@ -4,12 +4,20 @@ const path = require('path');
 const fsu = require('../util/fs');
 
 const DEFAULTS = {
-  baseURL: 'http://localhost:3000',
+  // Lightpanda runs inside Docker, so a host-side app is reached through
+  // host.docker.internal rather than the container's own localhost.
+  baseURL: 'http://host.docker.internal:3000',
   environment: 'local',
   locale: 'en',
   defaultProfile: 'admin',
+  browser: {
+    provider: 'lightpanda',
+    cdpEndpoint: 'ws://127.0.0.1:9222',
+  },
   timeouts: { action: 15000, navigation: 30000 },
-  artifacts: { video: false, trace: true },
+  // Lightpanda has no graphical renderer. DOM/log artifacts remain available,
+  // while screenshots, video, and Playwright traces are disabled.
+  artifacts: { screenshots: false, video: false, trace: false },
   dirs: {
     specs: 'specs',
     reusable: 'reusable',

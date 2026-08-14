@@ -41,11 +41,11 @@ function json(flag, name) {
   }
 }
 
-const HELP = `🔥 Trailblaze v${VERSION} — AI Playwright Testing & Recording System
+const HELP = `🔥 Trailblaze v${VERSION} — Local Lightpanda Testing & Recording
 
-The intelligence is Claude Code itself — there is NO LLM API in this tool.
-Claude performs discovery/analysis/healing using its own browser + file tools and
-drives these deterministic commands. Replay never needs Claude at all.
+The intelligence is Codex or Claude Code — there is NO LLM API in this tool.
+The active agent performs discovery/analysis/healing through local Lightpanda CDP
+and file tools. Replay never needs an agent.
 
 Usage: trailblaze <command> [id] [options]
 
@@ -56,17 +56,17 @@ Deterministic (no agent needed):
   codegen <id>                  (Re)generate the Playwright *.spec.ts
   board                         Regenerate the board shell HTML
 
-Authoring (used BY Claude during discovery — Claude supplies the decisions):
+Authoring (used BY the active agent during discovery):
   start  <id> [--profile p] [--force]         Init an empty instruction file from a spec
-  record <id> --action '<json>' [--step-id s] [--screenshot after] [--capture '<json>'] [--optional]
+  record <id> --action '<json>' [--step-id s] [--capture '<json>'] [--optional]
   record <id> --goto <path> [--step-id s]     Convenience for a goto step
   expect <id> --assert '<json>'               Append a top-level assertion
 
-Triage & repair (used BY Claude — deterministic validate+version, no API):
+Triage & repair (used BY the active agent — deterministic validate+version, no API):
   context <id> [--dry-run]                     Write a failure-context bundle to read
   heal    <id> --step <s> --action '<json>' [--add-wait '<json>'] [--cause c] [--confidence n] [--note "..."] [--dry-run]
 
-Options: --root <dir>  --profile <name>  --dry-run  --headed  --seed <n>  --no-color
+Options: --root <dir>  --profile <name>  --dry-run  --seed <n>  --no-color
          -h/--help  --version
 `;
 
@@ -148,7 +148,6 @@ async function cmdReplay(ctx, id, flags) {
   const result = await replay.runTest(ctx, id, {
     profile: flags.profile,
     dryRun: !!flags['dry-run'],
-    headless: !flags.headed,
     seed: numFlag(flags.seed),
   });
   finishRun(ctx, result);
@@ -176,7 +175,6 @@ function cmdRecord(ctx, id, flags) {
   authoring.recordStep(ctx, id, {
     stepId: typeof flags['step-id'] === 'string' ? flags['step-id'] : undefined,
     action,
-    screenshot: typeof flags.screenshot === 'string' ? flags.screenshot : flags.screenshot ? 'after' : undefined,
     capture: json(flags.capture, 'capture'),
     optional: !!flags.optional,
   });
@@ -197,7 +195,6 @@ async function cmdContext(ctx, id, flags) {
   await require('./runner/analyze').failureContext(ctx, id, {
     profile: flags.profile,
     dryRun: !!flags['dry-run'],
-    headless: !flags.headed,
   });
 }
 
@@ -220,11 +217,11 @@ async function cmdHeal(ctx, id, flags) {
       confidence: numFlag(flags.confidence),
       note: typeof flags.note === 'string' ? flags.note : undefined,
     },
-    { profile: flags.profile, dryRun: !!flags['dry-run'], headless: !flags.headed }
+    { profile: flags.profile, dryRun: !!flags['dry-run'] }
   );
   if (outcome.healed) {
     const replay = require('./runner/replay');
-    const verified = await replay.runTest(ctx, id, { profile: flags.profile, dryRun: !!flags['dry-run'], headless: !flags.headed });
+    const verified = await replay.runTest(ctx, id, { profile: flags.profile, dryRun: !!flags['dry-run'] });
     verified.healing = { attempted: true, healed: true, version: outcome.version, changes: outcome.changes };
     finishRun(ctx, verified);
   } else {

@@ -6,8 +6,8 @@ const log = require('../util/log');
 
 // Collect a consolidated failure-context bundle for a failed run and write it to
 // artifacts/failures/<id>.json. There is NO LLM call here — this exists so that
-// Claude Code (the agent) can read the bundle (screenshot, DOM snapshot, trace,
-// failed selector, URL, logs) and reason about the cause / repair itself.
+// the active agent can read the Lightpanda bundle (DOM snapshot, failed selector,
+// URL, logs) and reason about the cause / repair itself.
 async function failureContext(ctx, id, opts = {}) {
   const replay = require('./replay');
   let result = opts.result;
@@ -15,7 +15,6 @@ async function failureContext(ctx, id, opts = {}) {
     result = await replay.runTest(ctx, id, {
       profile: opts.profile,
       dryRun: !!opts.dryRun,
-      headless: opts.headless !== false,
     });
   }
 
@@ -39,16 +38,14 @@ async function failureContext(ctx, id, opts = {}) {
     url: f.url || null,
     assertion: f.assertion || null,
     artifacts: {
-      screenshot: abs(ctx, f.screenshot),
       domSnapshot: abs(ctx, f.dom),
-      trace: result.artifacts.trace || null,
       log: result.artifacts.logFile || null,
     },
     recentLogs: (result.logs || []).slice(-30),
     report: path.join(ctx.dir('reports'), 'runs', `${result.runId}.html`),
     // guidance the agent should follow when deciding what to do next
     instructions:
-      'Read domSnapshot + screenshot. Decide if this is a UI/selector/timing issue ' +
+      'Read domSnapshot + logs. Decide if this is a UI/selector/timing issue ' +
       '(repairable via `trailblaze heal`) or a real application bug / business-logic ' +
       'change (do NOT auto-heal; recommend human review). Never change assertions.',
   };
@@ -61,7 +58,6 @@ async function failureContext(ctx, id, opts = {}) {
   log.info(`error:       ${bundle.error || '—'}`);
   log.info(`url:         ${bundle.url || '—'}`);
   if (bundle.artifacts.domSnapshot) log.info(`dom:         ${bundle.artifacts.domSnapshot}`);
-  if (bundle.artifacts.screenshot) log.info(`screenshot:  ${bundle.artifacts.screenshot}`);
   log.info(`bundle:      ${path.relative(ctx.root, out)}`);
   return bundle;
 }
