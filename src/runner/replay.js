@@ -212,8 +212,18 @@ async function execAction(engine, verb, arg, scope, translator) {
       return `select ${selectors.toLabel(desc)} = ${arg.label || scope.resolve(arg.value)}`;
     }
     case 'upload': {
+      const files = scope.resolve(arg.files);
+      // `trigger:` is for controls with no persistent <input type=file> for
+      // Playwright to target — clicking it opens a native file chooser instead
+      // (see engine.js). `selector:`/`role:`/etc. directly on the action keeps
+      // the original direct-input-element path.
+      if (arg.trigger) {
+        const triggerDesc = selectors.describe(arg.trigger, opts);
+        await engine.interact('upload', triggerDesc, null, { files, viaChooser: true });
+        return `upload (file chooser) ${selectors.toLabel(triggerDesc)}`;
+      }
       const desc = selectors.describe(arg, opts);
-      await engine.interact('upload', desc, null, { files: arg.files });
+      await engine.interact('upload', desc, null, { files });
       return `upload ${selectors.toLabel(desc)}`;
     }
     case 'click':

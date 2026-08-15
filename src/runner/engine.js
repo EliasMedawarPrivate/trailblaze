@@ -145,6 +145,18 @@ function createPlaywrightEngine(page, { baseURL = '', timeout = 15000, screensho
           case 'hover':
             return loc.hover({ timeout: t });
           case 'upload':
+            if (opts.viaChooser) {
+              // Some upload controls (Flutter web's file_picker among them) never
+              // materialise a persistent <input type=file> for Playwright to target
+              // directly — clicking the trigger opens a native chooser instead. The
+              // listener must be armed before the click that opens it, or the event
+              // fires and is missed.
+              const [chooser] = await Promise.all([
+                page.waitForEvent('filechooser', { timeout: t }),
+                loc.click({ timeout: t }),
+              ]);
+              return chooser.setFiles(opts.files || []);
+            }
             return loc.setInputFiles(opts.files || [], { timeout: t });
           case 'focus':
             return loc.focus({ timeout: t });

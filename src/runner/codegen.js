@@ -121,7 +121,17 @@ function emitAction(p, verb, arg, opts) {
       p(`${indent}await ${locExpr(arg)}.hover();`);
       break;
     case 'upload':
-      p(`${indent}await ${locExpr(arg)}.setInputFiles(${JSON.stringify(arg.files || [])});`);
+      if (arg.trigger) {
+        // No persistent <input type=file> to target — the trigger opens a
+        // native file chooser instead; the listener must be armed first.
+        p(`${indent}const [fileChooser] = await Promise.all([`);
+        p(`${indent}  page.waitForEvent('filechooser'),`);
+        p(`${indent}  ${locExpr(arg.trigger)}.click(),`);
+        p(`${indent}]);`);
+        p(`${indent}await fileChooser.setFiles(${v(arg.files)});`);
+      } else {
+        p(`${indent}await ${locExpr(arg)}.setInputFiles(${v(arg.files)});`);
+      }
       break;
     case 'focus':
       p(`${indent}await ${locExpr(arg)}.focus();`);
